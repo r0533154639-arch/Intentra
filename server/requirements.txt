@@ -10,3 +10,4 @@ pymongo[srv]==4.10.1
 email-validator==2.2.0
 cryptography==43.0.3
 pytest==8.3.2
+google-cloud-secret-manager==2.34.0

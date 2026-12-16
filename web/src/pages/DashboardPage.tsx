@@ -15,6 +15,8 @@ export default function DashboardPage() {
   const { token } = useAuth();
   const [dashboard, setDashboard] = useState<DashboardState | null>(null);
   const [error, setError] = useState('');
+  const windowsDownloadUrl =
+    import.meta.env.VITE_INTENTRA_WINDOWS_DOWNLOAD_URL || '/downloads/Intentra-Setup.exe';
 
   useEffect(() => {
     let active = true;
@@ -86,6 +88,15 @@ export default function DashboardPage() {
           </strong>
           <span className="summary-detail">Most recent account settings update</span>
         </article>
+        {token && (
+          <article className="summary-card summary-card-wide">
+            <span className="summary-label">Desktop application</span>
+            <strong className="summary-value summary-value-small">Windows 10 / 11</strong>
+            <a className="button button-primary" href={windowsDownloadUrl} download="Intentra-Setup.exe">
+              Download for Windows
+            </a>
+          </article>
+        )}
       </div>
     </section>
   );

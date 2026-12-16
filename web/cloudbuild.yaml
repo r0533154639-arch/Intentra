@@ -1,0 +1,19 @@
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args:
+      - build
+      - -f
+      - Dockerfile.prod
+      - --build-arg
+      - VITE_API_BASE_URL=https://intentra-service-413439870379.me-west1.run.app
+      - -t
+      - me-west1-docker.pkg.dev/intentra-515018/cloud-run-source-deploy/intentra-web:latest
+      - .
+
+  - name: gcr.io/cloud-builders/docker
+    args:
+      - push
+      - me-west1-docker.pkg.dev/intentra-515018/cloud-run-source-deploy/intentra-web:latest
+
+images:
+  - me-west1-docker.pkg.dev/intentra-515018/cloud-run-source-deploy/intentra-web:latest

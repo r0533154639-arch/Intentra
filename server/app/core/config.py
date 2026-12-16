@@ -7,10 +7,22 @@ from pydantic import BaseModel
 load_dotenv()
 
 
+def _load_jwt_secret() -> str:
+    secret_id = os.getenv("JWT_SECRET_KEY_SECRET_ID", "JWT_SECRET_KEY")
+    project_id = os.getenv("GCP_PROJECT_ID", "intentra-515018")
+    try:
+        from google.cloud import secretmanager
+        client = secretmanager.SecretManagerServiceClient()
+        name = f"projects/{project_id}/secrets/{secret_id}/versions/latest"
+        return client.access_secret_version(request={"name": name}).payload.data.decode("utf-8")
+    except Exception:
+        return os.getenv("JWT_SECRET_KEY", "")
+
+
 class Settings(BaseModel):
     app_name: str = "Intentra"
     api_prefix: str = "/api"
-    jwt_secret_key: str = os.getenv("JWT_SECRET_KEY", "")
+    jwt_secret_key: str = _load_jwt_secret()
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "60"))
     mongo_uri: str = os.getenv("MONGODB_URI", "mongodb://localhost:27017")
