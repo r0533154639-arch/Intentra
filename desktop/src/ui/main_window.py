@@ -399,8 +399,12 @@ class MainWindow(QMainWindow):
             self.gesture_status.setToolTip("")
         else:
             self._set_badge(self.gesture_status, "Not configured", "warning")
-            if status["gesture_message"]:
-                self.gesture_status.setToolTip(status["gesture_message"])
+            gesture_error = status["gesture_message"]
+            detail = f" Details: {gesture_error}" if gesture_error else ""
+            self.gesture_status.setToolTip(
+                "Gesture setup unavailable. Configure and calibrate gesture and scroll "
+                f"settings to enable mouse control.{detail}"
+            )
         active = status["control_enabled"]
         notice = status.get("control_notice")
         self.control_status.setText(
@@ -633,9 +637,10 @@ class MainWindow(QMainWindow):
     def _refresh_controls(self) -> None:
         has_pipeline = self.pipeline is not None
         gaze_ready = self.pipeline.gaze_calibrated if self.pipeline else False
-        self.calibration_button.setEnabled(has_pipeline)
-        self.control_button.setEnabled(has_pipeline and gaze_ready)
+        gestures_ready = self.pipeline is not None and self.pipeline.gesture_error is None
         active = self.pipeline is not None and self.pipeline.control_enabled
+        self.calibration_button.setEnabled(has_pipeline)
+        self.control_button.setEnabled(active or (has_pipeline and gaze_ready and gestures_ready))
         self.control_button.setText("Pause mouse control" if active else "Enable mouse control")
 
     def closeEvent(self, event):
