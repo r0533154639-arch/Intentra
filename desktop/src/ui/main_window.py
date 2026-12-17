@@ -1,19 +1,25 @@
 from __future__ import annotations
 
 import httpx
-from PySide6.QtCore import QObject, Signal
+from PySide6.QtCore import QObject, Qt, Signal
 from PySide6.QtWidgets import (
+    QFrame,
+    QGridLayout,
+    QHBoxLayout,
     QLabel,
     QMainWindow,
     QPushButton,
+    QScrollArea,
+    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
 
 from app.lifecycle import ApplicationLifecycle
+from services.update_service import UpdateService
 from ui.calibration_window import CalibrationWindow
 from ui.settings_window import SettingsWindow
-from services.update_service import UpdateService
+from ui.theme import APP_STYLESHEET
 from user.user_settings import UserSettings
 from vision.frame_pipeline import FramePipeline
 
@@ -33,23 +39,43 @@ class MainWindow(QMainWindow):
         self.settings: UserSettings | None = None
         self._pending_release: dict | None = None
         self._verified_package = None
+        self._status_grid: QGridLayout | None = None
+        self._system_card: QFrame | None = None
+        self._setup_card: QFrame | None = None
+        self._update_button_layout: QGridLayout | None = None
+        self._update_buttons: tuple[QPushButton, ...] = ()
+        self._compact_layout: bool | None = None
         self.signals = PipelineSignals()
-        self.camera_status = QLabel("Camera: inactive")
-        self.face_status = QLabel("Face detection: not started")
-        self.hand_status = QLabel("Hand detection: not started")
-        self.gaze_status = QLabel("Gaze calibration: required")
-        self.gesture_status = QLabel("Gesture configuration: not configured")
-        self.account_status = QLabel("Associated account: not paired")
-        self.server_status = QLabel("Server: connecting")
-        self.control_status = QLabel("Mouse control: paused")
+
+        self.camera_status = self._badge("Inactive", "neutral")
+        self.face_status = self._badge("Not started", "neutral")
+        self.hand_status = self._badge("Not started", "neutral")
+        self.gaze_status = self._badge("Required", "warning")
+        self.gesture_status = self._badge("Not configured", "warning")
+        self.account_status = self._badge("Not paired", "neutral")
+        self.server_status = self._badge("Connecting", "warning")
+        self.control_status = QLabel("Mouse control is paused")
+        self.control_status.setObjectName("controlDescription")
         self.message = QLabel()
+        self.message.setObjectName("messageBanner")
+        self.message.setWordWrap(True)
+        self.message.setAccessibleName("Application error message")
+        self.message.hide()
         self.pairing_code = QLabel()
+        self.pairing_code.setObjectName("pairingCode")
+        self.pairing_code.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.pairing_note = QLabel()
+        self.pairing_note.setObjectName("rowCaption")
+        self.pairing_note.setWordWrap(True)
+
         self.control_button = QPushButton("Enable mouse control")
+        self.control_button.setObjectName("controlButton")
         self.calibration_button = QPushButton("Calibrate gaze")
+        self.calibration_button.setObjectName("primaryButton")
         self.settings_button = QPushButton("Local settings")
-        self.update_status = QLabel("Updates: not checked")
+        self.update_status = self._badge("Not checked", "neutral")
         self.check_updates_button = QPushButton("Check for updates")
-        self.download_update_button = QPushButton("Download and verify update")
+        self.download_update_button = QPushButton("Download and verify")
         self.install_update_button = QPushButton("Install verified update")
 
         self.control_button.clicked.connect(self.toggle_control)
@@ -61,47 +87,249 @@ class MainWindow(QMainWindow):
         self.signals.status_changed.connect(self.update_pipeline_status)
         self.signals.error_occurred.connect(self.show_error)
 
-        content = QWidget()
-        layout = QVBoxLayout(content)
-        layout.addWidget(self.camera_status)
-        layout.addWidget(self.face_status)
-        layout.addWidget(self.hand_status)
-        layout.addWidget(self.gaze_status)
-        layout.addWidget(self.gesture_status)
-        layout.addWidget(self.account_status)
-        layout.addWidget(self.server_status)
-        layout.addWidget(self.control_status)
-        layout.addWidget(self.pairing_code)
-        layout.addWidget(self.calibration_button)
-        layout.addWidget(self.control_button)
-        layout.addWidget(self.settings_button)
-        layout.addWidget(self.update_status)
-        layout.addWidget(self.check_updates_button)
-        layout.addWidget(self.download_update_button)
-        layout.addWidget(self.install_update_button)
-        layout.addWidget(self.message)
-        self.setCentralWidget(content)
+        self.setObjectName("appWindow")
+        self.setStyleSheet(APP_STYLESHEET)
         self.setWindowTitle("Intentra")
-        self.resize(520, 460)
+        self.setMinimumSize(720, 650)
+        self.resize(960, 780)
+        self.setCentralWidget(self._build_content())
         self.download_update_button.setEnabled(False)
         self.install_update_button.setEnabled(False)
         self._refresh_controls()
 
-    def show_pairing(self, code: str, expires_at: str) -> None:
-        self.pairing_code.setText(
-            f"Pair this desktop from the signed-in web app at /devices. "
-            f"Enter code: {code} (expires {expires_at})"
+    def _build_content(self) -> QScrollArea:
+        page = QWidget()
+        page.setObjectName("pageContent")
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(30, 24, 30, 30)
+        layout.setSpacing(20)
+
+        header = QHBoxLayout()
+        header.setSpacing(13)
+        brand_mark = QLabel("I")
+        brand_mark.setObjectName("brandMark")
+        brand_mark.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        brand_mark.setFixedSize(42, 42)
+        header.addWidget(brand_mark)
+
+        title_block = QVBoxLayout()
+        title_block.setSpacing(1)
+        title = QLabel("Intentra")
+        title.setObjectName("pageTitle")
+        subtitle = QLabel("Hands-free computer control")
+        subtitle.setObjectName("pageSubtitle")
+        subtitle.setWordWrap(True)
+        title_block.addWidget(title)
+        title_block.addWidget(subtitle)
+        header.addLayout(title_block)
+        header.addStretch(1)
+        self.settings_button.setAccessibleName("Open local settings")
+        header.addWidget(self.settings_button)
+        header.addWidget(self.server_status)
+        layout.addLayout(header)
+
+        layout.addWidget(self.message)
+        self.pairing_card = self._card("Pair this desktop", "Connect this device to your Intentra account")
+        pairing_layout = self.pairing_card.layout()
+        pairing_layout.addWidget(self.pairing_code)
+        pairing_layout.addWidget(self.pairing_note)
+        self.pairing_card.hide()
+        layout.addWidget(self.pairing_card)
+
+        control_card = QFrame()
+        control_card.setObjectName("controlCard")
+        control_layout = QHBoxLayout(control_card)
+        control_layout.setContentsMargins(22, 18, 22, 18)
+        control_layout.setSpacing(16)
+        control_text = QVBoxLayout()
+        control_text.setSpacing(5)
+        control_title = QLabel("Mouse control")
+        control_title.setObjectName("controlTitle")
+        self.control_status.setStyleSheet("color: #c4cfdf;")
+        control_text.addWidget(control_title)
+        control_text.addWidget(self.control_status)
+        control_layout.addLayout(control_text, 1)
+        self.control_button.setMinimumWidth(190)
+        self.control_button.setMinimumHeight(44)
+        control_layout.addWidget(self.control_button)
+        layout.addWidget(control_card)
+
+        self._status_grid = QGridLayout()
+        self._status_grid.setHorizontalSpacing(16)
+        self._status_grid.setVerticalSpacing(16)
+        self._system_card = self._status_card(
+            "Live system",
+            "Camera and tracking availability",
+            [
+                ("Camera", "Video input from this device", self.camera_status),
+                ("Face tracking", "Face and eye landmarks", self.face_status),
+                ("Hand tracking", "Gesture input detection", self.hand_status),
+            ],
         )
-        self.account_status.setText("Associated account: awaiting web pairing")
-        self.server_status.setText("Server: connected; waiting for account approval")
+        self._setup_card = self._status_card(
+            "Setup and account",
+            "Readiness for hands-free control",
+            [
+                ("Gaze calibration", "Personal cursor alignment", self.gaze_status),
+                ("Gesture setup", "Gesture controls availability", self.gesture_status),
+                ("Account", "Linked Intentra profile", self.account_status),
+            ],
+        )
+        layout.addLayout(self._status_grid)
+
+        action_row = QHBoxLayout()
+        action_row.addWidget(self.calibration_button)
+        action_row.addStretch(1)
+        layout.addLayout(action_row)
+
+        updates_card = self._card("Software updates", "Check, verify, and install a signed release")
+        updates_layout = updates_card.layout()
+        update_row = QHBoxLayout()
+        update_row.addWidget(QLabel("Status"))
+        update_row.addWidget(self.update_status)
+        update_row.addStretch(1)
+        updates_layout.addLayout(update_row)
+        self._update_button_layout = QGridLayout()
+        self._update_button_layout.setHorizontalSpacing(9)
+        self._update_button_layout.setVerticalSpacing(9)
+        self._update_buttons = (
+            self.check_updates_button,
+            self.download_update_button,
+            self.install_update_button,
+        )
+        for column, button in enumerate(self._update_buttons):
+            self._update_button_layout.addWidget(button, 0, column)
+        updates_layout.addLayout(self._update_button_layout)
+        layout.addWidget(updates_card)
+        layout.addStretch(1)
+
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setWidget(page)
+        self._apply_responsive_layout(self.width())
+        return scroll
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._apply_responsive_layout(event.size().width())
+
+    def _apply_responsive_layout(self, width: int) -> None:
+        if (
+            self._status_grid is None
+            or self._system_card is None
+            or self._setup_card is None
+            or self._update_button_layout is None
+        ):
+            return
+        compact = width < 900
+        if compact == self._compact_layout:
+            return
+        self._compact_layout = compact
+
+        self._status_grid.removeWidget(self._system_card)
+        self._status_grid.removeWidget(self._setup_card)
+        if compact:
+            self._status_grid.addWidget(self._system_card, 0, 0)
+            self._status_grid.addWidget(self._setup_card, 1, 0)
+            self._status_grid.setColumnStretch(1, 0)
+            self._status_grid.setRowStretch(0, 0)
+            self._status_grid.setRowStretch(1, 0)
+        else:
+            self._status_grid.addWidget(self._system_card, 0, 0)
+            self._status_grid.addWidget(self._setup_card, 0, 1)
+            self._status_grid.setColumnStretch(1, 1)
+        self._status_grid.setColumnStretch(0, 1)
+
+        for button in self._update_buttons:
+            self._update_button_layout.removeWidget(button)
+        if compact:
+            for row, button in enumerate(self._update_buttons):
+                self._update_button_layout.addWidget(button, row, 0)
+        else:
+            for column, button in enumerate(self._update_buttons):
+                self._update_button_layout.addWidget(button, 0, column)
+
+    @staticmethod
+    def _badge(text: str, tone: str) -> QLabel:
+        label = QLabel(text)
+        label.setObjectName("statusBadge")
+        label.setProperty("tone", tone)
+        label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        label.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
+        return label
+
+    @staticmethod
+    def _set_badge(label: QLabel, text: str, tone: str) -> None:
+        label.setText(text)
+        if label.property("tone") != tone:
+            label.setProperty("tone", tone)
+            label.style().unpolish(label)
+            label.style().polish(label)
+
+    @staticmethod
+    def _card(title: str, subtitle: str) -> QFrame:
+        card = QFrame()
+        card.setObjectName("card")
+        layout = QVBoxLayout(card)
+        layout.setContentsMargins(18, 17, 18, 18)
+        layout.setSpacing(12)
+        heading = QLabel(title)
+        heading.setObjectName("sectionTitle")
+        description = QLabel(subtitle)
+        description.setObjectName("rowCaption")
+        description.setWordWrap(True)
+        layout.addWidget(heading)
+        layout.addWidget(description)
+        return card
+
+    def _status_card(self, title: str, subtitle: str, rows: list[tuple[str, str, QLabel]]) -> QFrame:
+        card = self._card(title, subtitle)
+        layout = card.layout()
+        for name, description, badge in rows:
+            row = QHBoxLayout()
+            row.setSpacing(10)
+            text = QVBoxLayout()
+            text.setSpacing(2)
+            label = QLabel(name)
+            label.setObjectName("rowTitle")
+            caption = QLabel(description)
+            caption.setObjectName("rowCaption")
+            caption.setWordWrap(True)
+            text.addWidget(label)
+            text.addWidget(caption)
+            row.addLayout(text, 1)
+            row.addWidget(badge)
+            layout.addLayout(row)
+        return card
+
+    def show_pairing(self, code: str, expires_at: str) -> None:
+        self.pairing_code.setText(code)
+        self.pairing_note.setText(
+            f"Open the signed-in Intentra web app and go to Devices to enter this code. "
+            f"It expires at {expires_at}."
+        )
+        self.pairing_card.show()
+        self._set_badge(self.account_status, "Awaiting approval", "warning")
+        self._set_badge(self.server_status, "Connected", "positive")
+        self.server_status.setToolTip("Connected; waiting for account approval")
 
     def show_ready(self, settings: UserSettings, status: str) -> None:
         self.settings = settings
-        self.account_status.setText("Associated account: " + (settings.user_id or "paired"))
-        self.pairing_code.clear()
-        self.server_status.setText(f"Server: {status.replace('_', ' ')}")
-        self.gaze_status.setText(
-            "Gaze calibration: complete" if settings.calibration_data else "Gaze calibration: required"
+        self.pairing_card.hide()
+        self._set_badge(self.account_status, "Paired", "positive")
+        self.account_status.setToolTip(settings.user_id or "Paired desktop account")
+        offline = status == "offline_cached"
+        self._set_badge(
+            self.server_status,
+            "Offline cache" if offline else "Connected",
+            "warning" if offline else "positive",
+        )
+        self.server_status.setToolTip(status.replace("_", " ").title())
+        self._set_badge(
+            self.gaze_status,
+            "Complete" if settings.calibration_data else "Required",
+            "positive" if settings.calibration_data else "warning",
         )
         self._refresh_controls()
 
@@ -115,25 +343,41 @@ class MainWindow(QMainWindow):
         self._refresh_controls()
 
     def update_pipeline_status(self, status: dict) -> None:
-        self.camera_status.setText(f"Camera: {status['camera']}")
-        self.face_status.setText(f"Face detection: {status['face']}")
-        self.hand_status.setText(f"Hand detection: {status['hand']}")
-        self.gaze_status.setText(
-            "Gaze calibration: complete" if status["gaze_calibrated"] else "Gaze calibration: required"
+        self._set_badge(
+            self.camera_status,
+            status["camera"].replace("_", " ").title(),
+            "positive" if status["camera"] == "active" else "neutral",
+        )
+        for label, key in ((self.face_status, "face"), (self.hand_status, "hand")):
+            value = status[key]
+            self._set_badge(
+                label,
+                value.replace("_", " ").title(),
+                "positive" if value == "detected" else "warning" if value == "not detected" else "neutral",
+            )
+        self._set_badge(
+            self.gaze_status,
+            "Complete" if status["gaze_calibrated"] else "Required",
+            "positive" if status["gaze_calibrated"] else "warning",
         )
         if status["gesture_enabled"]:
-            self.gesture_status.setText("Gesture detection: configured and active")
+            self._set_badge(self.gesture_status, "Configured", "positive")
+            self.gesture_status.setToolTip("")
         else:
-            self.gesture_status.setText(
-                f"Gesture detection: disabled ({status['gesture_message'] or 'not configured'})"
-            )
+            self._set_badge(self.gesture_status, "Not configured", "warning")
+            if status["gesture_message"]:
+                self.gesture_status.setToolTip(status["gesture_message"])
+        active = status["control_enabled"]
+        notice = status.get("control_notice")
         self.control_status.setText(
-            "Mouse control: ACTIVE" if status["control_enabled"] else "Mouse control: paused"
+            notice or ("Mouse control is active" if active else "Mouse control is paused")
         )
+        self.control_status.setWordWrap(bool(notice))
         self._refresh_controls()
 
     def show_error(self, message: str) -> None:
         self.message.setText(message)
+        self.message.show()
 
     def toggle_control(self) -> None:
         if self.pipeline is None:
@@ -177,6 +421,7 @@ class MainWindow(QMainWindow):
 
     def check_for_updates(self) -> None:
         self.message.clear()
+        self.message.hide()
         self.download_update_button.setEnabled(False)
         self.install_update_button.setEnabled(False)
         self._pending_release = None
@@ -185,12 +430,16 @@ class MainWindow(QMainWindow):
             result = self.update_service.check_for_update()
             if result["update_available"]:
                 self._pending_release = result["latest"]
-                self.update_status.setText(f"Update available: {result['latest']['version']}")
+                self._set_badge(
+                    self.update_status,
+                    f"Version {result['latest']['version']} available",
+                    "accent",
+                )
                 self.download_update_button.setEnabled(True)
             else:
-                self.update_status.setText("Updates: up to date")
+                self._set_badge(self.update_status, "Up to date", "positive")
         except (httpx.HTTPError, KeyError, ValueError, RuntimeError) as exc:
-            self.update_status.setText("Updates: check failed")
+            self._set_badge(self.update_status, "Check failed", "negative")
             self.show_error(str(exc))
 
     def download_update(self) -> None:
@@ -200,9 +449,9 @@ class MainWindow(QMainWindow):
         try:
             self._verified_package = self.update_service.download_and_verify(self._pending_release)
             self.install_update_button.setEnabled(True)
-            self.update_status.setText("Update package downloaded and signature verified")
+            self._set_badge(self.update_status, "Package verified", "positive")
         except (httpx.HTTPError, OSError, KeyError, ValueError, RuntimeError) as exc:
-            self.update_status.setText("Updates: verification failed")
+            self._set_badge(self.update_status, "Verification failed", "negative")
             self.show_error(str(exc))
 
     def install_update(self) -> None:
@@ -211,8 +460,10 @@ class MainWindow(QMainWindow):
             return
         try:
             self.update_service.install(self._verified_package)
-            self.update_status.setText("Verified installer launched; approve the Windows prompt to continue")
+            self._set_badge(self.update_status, "Installer launched", "positive")
+            self.update_status.setToolTip("Approve the Windows prompt to continue.")
         except (OSError, ValueError, RuntimeError) as exc:
+            self._set_badge(self.update_status, "Install failed", "negative")
             self.show_error(str(exc))
 
     def _refresh_controls(self) -> None:

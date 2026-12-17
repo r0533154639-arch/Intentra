@@ -302,11 +302,34 @@ p {
 .auth-card,
 .settings-section,
 .pairing-panel,
+.desktop-download-panel,
 .empty-state {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-card);
   background: var(--color-surface);
   box-shadow: var(--shadow-card);
+}
+
+.desktop-download-panel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.2rem;
+  padding: 1.4rem;
+}
+
+.desktop-download-panel h2 {
+  margin-bottom: 0.25rem;
+}
+
+.desktop-download-panel p {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.desktop-download-button {
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 .summary-card {
@@ -693,6 +716,11 @@ p {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  .desktop-download-panel {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
   .pairing-panel > div:first-child {
     grid-column: 1 / -1;
   }
@@ -755,6 +783,10 @@ p {
   }
 
   .pairing-button {
+    width: 100%;
+  }
+
+  .desktop-download-button {
     width: 100%;
   }
 

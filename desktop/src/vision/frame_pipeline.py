@@ -50,6 +50,7 @@ class FramePipeline:
         self._settings = settings
         self._gesture_detector: GestureDetector | None = None
         self._gesture_error: str | None = None
+        self._control_notice: str | None = None
         self._install_settings(settings)
 
     @property
@@ -99,9 +100,11 @@ class FramePipeline:
         if enabled:
             self._cancel_actions.clear()
             self._control_enabled.set()
+            self._control_notice = None
         else:
             self._control_enabled.clear()
             self._cancel_actions.set()
+            self._control_notice = None
             with self._settings_lock:
                 if self._gesture_detector:
                     self._gesture_detector.reset()
@@ -152,8 +155,18 @@ class FramePipeline:
                 "gesture_enabled": self._gesture_detector is not None,
                 "gesture_message": self._gesture_error,
                 "control_enabled": self._control_enabled.is_set(),
+                "control_notice": self._control_notice,
             }
         )
+
+    def _pause_control_after_failsafe(self, face: str, hand: str) -> None:
+        self._control_enabled.clear()
+        self._cancel_actions.set()
+        self._reset_gesture_state()
+        self._control_notice = (
+            "Paused: cursor reached a screen corner. Move it away, then re-enable control."
+        )
+        self._publish_status(face=face, hand=hand)
 
     def _run(self) -> None:
         last_status_time = 0.0
@@ -169,31 +182,40 @@ class FramePipeline:
                     self.on_eye_features(eye_features)
 
                 if self._control_enabled.is_set():
-                    with self._settings_lock:
-                        if eye_features is not None and self.gaze_estimator.is_calibrated:
-                            settings = self._settings
-                            gaze = self.gaze_estimator.estimate(
-                                eye_features,
-                                sensitivity=settings.sensitivity,
-                                smoothing=settings.smoothing,
-                            )
-                            screen_width, screen_height = pyautogui.size()
-                            self.dispatcher.dispatch(
-                                "MOVE_CURSOR",
-                                {"x": gaze.x * (screen_width - 1), "y": gaze.y * (screen_height - 1)},
-                            )
-                        if self._gesture_detector:
-                            observation = hand
-                            events = self._gesture_detector.update(
-                                observation.pinch_distance if observation else None,
-                                observation.wrist_position if observation else None,
-                                timestamp_ms,
-                            )
-                            for event in events:
-                                self.dispatcher.dispatch(
-                                    event.name,
-                                    {**event.context, "cancel_event": self._cancel_actions},
+                    try:
+                        with self._settings_lock:
+                            if eye_features is not None and self.gaze_estimator.is_calibrated:
+                                settings = self._settings
+                                gaze = self.gaze_estimator.estimate(
+                                    eye_features,
+                                    sensitivity=settings.sensitivity,
+                                    smoothing=settings.smoothing,
                                 )
+                                screen_width, screen_height = pyautogui.size()
+                                self.dispatcher.dispatch(
+                                    "MOVE_CURSOR",
+                                    {
+                                        "x": gaze.x * (screen_width - 1),
+                                        "y": gaze.y * (screen_height - 1),
+                                    },
+                                )
+                            if self._gesture_detector:
+                                observation = hand
+                                events = self._gesture_detector.update(
+                                    observation.pinch_distance if observation else None,
+                                    observation.wrist_position if observation else None,
+                                    timestamp_ms,
+                                )
+                                for event in events:
+                                    self.dispatcher.dispatch(
+                                        event.name,
+                                        {**event.context, "cancel_event": self._cancel_actions},
+                                    )
+                    except pyautogui.FailSafeException:
+                        self._pause_control_after_failsafe(
+                            "detected" if eye_features is not None else "not detected",
+                            "detected" if hand is not None else "not detected",
+                        )
 
                 now = time.monotonic()
                 if now - last_status_time >= 0.5:

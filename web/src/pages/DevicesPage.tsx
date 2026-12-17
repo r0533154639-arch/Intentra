@@ -70,6 +70,19 @@ export default function DevicesPage() {
         <h1>Devices</h1>
         <p>Manage the desktop installations associated with your account.</p>
       </div>
+      <div className="desktop-download-panel">
+        <div>
+          <h2>Intentra Desktop for Windows</h2>
+          <p>Download and run Intentra Desktop to connect your computer.</p>
+        </div>
+        <a
+          className="button button-primary desktop-download-button"
+          href="https://github.com/r0533154639-arch/INTENTRA/releases/latest/download/Intentra.exe"
+          download
+        >
+          Download Desktop App
+        </a>
+      </div>
       {!token && <p className="notice notice-info">Log in to view your associated desktop installations.</p>}
       {token && (
         <form className="pairing-panel" onSubmit={onPairDevice}>

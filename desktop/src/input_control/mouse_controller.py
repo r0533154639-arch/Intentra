@@ -8,6 +8,8 @@ import pyautogui
 
 
 class MouseController:
+    SAFE_EDGE_MARGIN = 1
+
     def __init__(self):
         pyautogui.FAILSAFE = True
         pyautogui.PAUSE = 0
@@ -15,7 +17,12 @@ class MouseController:
         self.sensitivity = 1.0
 
     def move(self, x: int, y: int) -> None:
-        pyautogui.moveTo(x, y)
+        width, height = pyautogui.size()
+        if width <= self.SAFE_EDGE_MARGIN * 2 or height <= self.SAFE_EDGE_MARGIN * 2:
+            raise RuntimeError("Screen dimensions are too small for safe cursor movement")
+        safe_x = min(max(int(x), self.SAFE_EDGE_MARGIN), width - self.SAFE_EDGE_MARGIN - 1)
+        safe_y = min(max(int(y), self.SAFE_EDGE_MARGIN), height - self.SAFE_EDGE_MARGIN - 1)
+        pyautogui.moveTo(safe_x, safe_y)
 
     def click(self) -> None:
         pyautogui.click()

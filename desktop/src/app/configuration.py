@@ -1,12 +1,16 @@
 from __future__ import annotations
 
 import os
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from dotenv import load_dotenv
 
-load_dotenv(Path(__file__).resolve().parents[3] / ".env")
+if getattr(sys, "frozen", False):
+    load_dotenv(Path(getattr(sys, "_MEIPASS")) / "intentra.env")
+else:
+    load_dotenv(Path(__file__).resolve().parents[3] / ".env")
 
 
 @dataclass

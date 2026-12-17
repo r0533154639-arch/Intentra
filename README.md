@@ -71,6 +71,13 @@ python scripts\download_models.py
 python src/main.py
 ```
 
+Windows users can also download the standalone executable from **Devices** in
+the web app. It includes the MediaPipe models and connects to the production API;
+no Python installation or command-line setup is needed. A new public GitHub
+Release, created by pushing a `v*` tag, publishes the executable at the direct
+download URL used by the page. The generated executable is kept out of the web
+Docker image.
+
 On first desktop launch, the app displays a one-time pairing code. Sign in
 to the web app, open **Devices**, and enter that code. Once paired, the
 desktop downloads the account's settings and can perform gaze calibration.
@@ -131,4 +138,5 @@ Never commit or distribute the private signing key.
 - Passwords are stored as hashes, not plaintext.
 - Production communication should use HTTPS and secret management.
 - The system supports offline cached settings and later synchronization.
-- The MediaPipe task model files are downloaded separately and are not committed.
+- The MediaPipe task model files are downloaded for local development and release
+  builds; they are not committed to the repository.

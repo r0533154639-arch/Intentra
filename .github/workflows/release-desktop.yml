@@ -1,0 +1,42 @@
+name: Release Windows desktop app
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: desktop/requirements-build.txt
+      - name: Install desktop dependencies and PyInstaller
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r desktop/requirements-build.txt
+      - name: Download MediaPipe models
+        working-directory: desktop
+        run: python scripts\download_models.py
+      - name: Configure production API
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force desktop\build | Out-Null
+          Set-Content -Path desktop\build\intentra.env -Value 'INTENTRA_API_BASE_URL=https://intentra-service-413439870379.me-west1.run.app' -Encoding ascii
+      - name: Build standalone Windows executable
+        working-directory: desktop
+        run: python -m PyInstaller --noconfirm --clean Intentra.spec
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Intentra Desktop ${{ github.ref_name }}
+          files: desktop/dist/Intentra.exe
+          generate_release_notes: true
+          make_latest: true
