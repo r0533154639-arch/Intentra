@@ -65,6 +65,35 @@ class DeviceIdentityStore:
             0,
         )
         return plaintext.decode("ascii")
+
+    @staticmethod
+    def protect_local_secret(secret: str) -> str:
+        import win32crypt
+
+        protected = win32crypt.CryptProtectData(
+            secret.encode("utf-8"),
+            "Intentra desktop pairing state",
+            None,
+            None,
+            None,
+            0,
+        )
+        return base64.b64encode(protected).decode("ascii")
+
+    @staticmethod
+    def unprotect_local_secret(protected_secret: str) -> str:
+        import win32crypt
+
+        protected = base64.b64decode(protected_secret, validate=True)
+        _, plaintext = win32crypt.CryptUnprotectData(
+            protected,
+            None,
+            None,
+            None,
+            0,
+        )
+        return plaintext.decode("utf-8")
+
     def load_or_create(self) -> DeviceIdentity:
         os_user_identifier = self._windows_user_sid()
         stored = self.cache.get("device_identity")

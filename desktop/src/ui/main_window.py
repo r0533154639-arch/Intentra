@@ -1,13 +1,17 @@
 from __future__ import annotations
 
+from collections.abc import Callable
+from pathlib import Path
+
 import httpx
-from PySide6.QtCore import QObject, Qt, Signal
+from PySide6.QtCore import QObject, QThread, QTimer, Qt, Signal
 from PySide6.QtWidgets import (
     QFrame,
     QGridLayout,
     QHBoxLayout,
     QLabel,
     QMainWindow,
+    QMessageBox,
     QPushButton,
     QScrollArea,
     QSizePolicy,
@@ -18,10 +22,38 @@ from PySide6.QtWidgets import (
 from app.lifecycle import ApplicationLifecycle
 from services.update_service import UpdateService
 from ui.calibration_window import CalibrationWindow
+from ui.pairing_panel import PairingPanel
 from ui.settings_window import SettingsWindow
 from ui.theme import APP_STYLESHEET
 from user.user_settings import UserSettings
 from vision.frame_pipeline import FramePipeline
+
+
+class UpdateWorker(QThread):
+    succeeded = Signal(object)
+    failed = Signal(str)
+
+    def __init__(self, operation: Callable[[], object]) -> None:
+        super().__init__()
+        self.operation = operation
+
+    def run(self) -> None:
+        try:
+            result = self.operation()
+        except (
+            httpx.HTTPError,
+            ImportError,
+            OSError,
+            KeyError,
+            ValueError,
+            RuntimeError,
+        ) as exc:
+            self.failed.emit(str(exc))
+        else:
+            self.succeeded.emit(result)
+
+
+_ACTIVE_UPDATE_WORKERS: set[UpdateWorker] = set()
 
 
 class PipelineSignals(QObject):
@@ -38,13 +70,16 @@ class MainWindow(QMainWindow):
         self.pipeline: FramePipeline | None = None
         self.settings: UserSettings | None = None
         self._pending_release: dict | None = None
-        self._verified_package = None
+        self._verified_package: Path | None = None
         self._status_grid: QGridLayout | None = None
         self._system_card: QFrame | None = None
         self._setup_card: QFrame | None = None
         self._update_button_layout: QGridLayout | None = None
         self._update_buttons: tuple[QPushButton, ...] = ()
         self._compact_layout: bool | None = None
+        self._update_check_worker: UpdateWorker | None = None
+        self._update_download_worker: UpdateWorker | None = None
+        self._update_install_worker: UpdateWorker | None = None
         self.signals = PipelineSignals()
 
         self.camera_status = self._badge("Inactive", "neutral")
@@ -61,13 +96,8 @@ class MainWindow(QMainWindow):
         self.message.setWordWrap(True)
         self.message.setAccessibleName("Application error message")
         self.message.hide()
-        self.pairing_code = QLabel()
-        self.pairing_code.setObjectName("pairingCode")
-        self.pairing_code.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        self.pairing_note = QLabel()
-        self.pairing_note.setObjectName("rowCaption")
-        self.pairing_note.setWordWrap(True)
-
+        self.pairing_panel = PairingPanel(lifecycle.config.web_app_url)
+        self.pairing_panel.error_occurred.connect(self.show_error)
         self.control_button = QPushButton("Enable mouse control")
         self.control_button.setObjectName("controlButton")
         self.calibration_button = QPushButton("Calibrate gaze")
@@ -96,6 +126,14 @@ class MainWindow(QMainWindow):
         self.download_update_button.setEnabled(False)
         self.install_update_button.setEnabled(False)
         self._refresh_controls()
+        self._initial_update_timer = QTimer(self)
+        self._initial_update_timer.setSingleShot(True)
+        self._initial_update_timer.timeout.connect(self._check_updates_automatically)
+        self._initial_update_timer.start(5000)
+        self._update_interval_timer = QTimer(self)
+        self._update_interval_timer.setInterval(6 * 60 * 60 * 1000)
+        self._update_interval_timer.timeout.connect(self._check_updates_automatically)
+        self._update_interval_timer.start()
 
     def _build_content(self) -> QScrollArea:
         page = QWidget()
@@ -131,8 +169,7 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.message)
         self.pairing_card = self._card("Pair this desktop", "Connect this device to your Intentra account")
         pairing_layout = self.pairing_card.layout()
-        pairing_layout.addWidget(self.pairing_code)
-        pairing_layout.addWidget(self.pairing_note)
+        pairing_layout.addWidget(self.pairing_panel)
         self.pairing_card.hide()
         layout.addWidget(self.pairing_card)
 
@@ -304,11 +341,7 @@ class MainWindow(QMainWindow):
         return card
 
     def show_pairing(self, code: str, expires_at: str) -> None:
-        self.pairing_code.setText(code)
-        self.pairing_note.setText(
-            f"Open the signed-in Intentra web app and go to Devices to enter this code. "
-            f"It expires at {expires_at}."
-        )
+        self.pairing_panel.set_pairing(code, expires_at)
         self.pairing_card.show()
         self._set_badge(self.account_status, "Awaiting approval", "warning")
         self._set_badge(self.server_status, "Connected", "positive")
@@ -317,6 +350,7 @@ class MainWindow(QMainWindow):
     def show_ready(self, settings: UserSettings, status: str) -> None:
         self.settings = settings
         self.pairing_card.hide()
+        self.pairing_panel.clear()
         self._set_badge(self.account_status, "Paired", "positive")
         self.account_status.setToolTip(settings.user_id or "Paired desktop account")
         offline = status == "offline_cached"
@@ -422,49 +456,179 @@ class MainWindow(QMainWindow):
     def check_for_updates(self) -> None:
         self.message.clear()
         self.message.hide()
+        self._begin_update_check()
+
+    def _check_updates_automatically(self) -> None:
+        self._begin_update_check()
+
+    def _begin_update_check(self) -> None:
+        if any(
+            worker is not None and worker.isRunning()
+            for worker in (
+                self._update_check_worker,
+                self._update_download_worker,
+                self._update_install_worker,
+            )
+        ):
+            return
         self.download_update_button.setEnabled(False)
-        self.install_update_button.setEnabled(False)
         self._pending_release = None
-        self._verified_package = None
-        try:
-            result = self.update_service.check_for_update()
-            if result["update_available"]:
-                self._pending_release = result["latest"]
+        self.install_update_button.setEnabled(self._verified_package is not None)
+        self.check_updates_button.setEnabled(False)
+        self._set_badge(self.update_status, "Checking for updates...", "neutral")
+        worker = UpdateWorker(self.update_service.check_for_update)
+        self._update_check_worker = worker
+        _ACTIVE_UPDATE_WORKERS.add(worker)
+        worker.succeeded.connect(self._on_update_check_succeeded)
+        worker.failed.connect(self._on_update_check_failed)
+        worker.finished.connect(self._on_update_worker_finished)
+        worker.finished.connect(worker.deleteLater)
+        worker.finished.connect(lambda worker=worker: _ACTIVE_UPDATE_WORKERS.discard(worker))
+        worker.start()
+
+    def _on_update_check_succeeded(self, result: object) -> None:
+        self.check_updates_button.setEnabled(True)
+        if not isinstance(result, dict):
+            self._on_update_check_failed("The update check returned an invalid response")
+            return
+        if not result["update_available"]:
+            blocked_version = result.get("recovery_blocked_version")
+            if blocked_version is not None:
                 self._set_badge(
                     self.update_status,
-                    f"Version {result['latest']['version']} available",
-                    "accent",
+                    f"Update {blocked_version} failed startup validation; waiting for a newer release",
+                    "warning",
                 )
-                self.download_update_button.setEnabled(True)
-            else:
+            elif self._verified_package is None:
                 self._set_badge(self.update_status, "Up to date", "positive")
-        except (httpx.HTTPError, KeyError, ValueError, RuntimeError) as exc:
-            self._set_badge(self.update_status, "Check failed", "negative")
-            self.show_error(str(exc))
+            else:
+                self._set_badge(self.update_status, "Verified installer is ready", "positive")
+            return
+        self._pending_release = result["latest"]
+        latest_version = result["latest_version"]
+        self.download_update_button.setEnabled(True)
+        channel_label = "development" if self.update_service.release_channel == "test" else "stable"
+        self._set_badge(
+            self.update_status,
+            f"{channel_label.title()} update available: {latest_version}",
+            "accent",
+        )
+        answer = QMessageBox.question(
+            self,
+            "Intentra update available",
+            f"Intentra {latest_version} is available on the {channel_label} channel. "
+            "Download and verify it now?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.Yes,
+        )
+        if answer == QMessageBox.StandardButton.Yes:
+            self.download_update()
+
+    def _on_update_check_failed(self, error: str) -> None:
+        self.check_updates_button.setEnabled(True)
+        self._update_interval_timer.start()
+        self._set_badge(self.update_status, "Update check failed", "negative")
+        self.show_error(f"Could not check for updates: {error}")
+
+    def _on_update_worker_finished(self) -> None:
+        worker = self.sender()
+        if self._update_check_worker is worker:
+            self._update_check_worker = None
+        elif self._update_download_worker is worker:
+            self._update_download_worker = None
+        elif self._update_install_worker is worker:
+            self._update_install_worker = None
 
     def download_update(self) -> None:
         if self._pending_release is None:
             self.show_error("Check for updates before downloading.")
             return
-        try:
-            self._verified_package = self.update_service.download_and_verify(self._pending_release)
-            self.install_update_button.setEnabled(True)
-            self._set_badge(self.update_status, "Package verified", "positive")
-        except (httpx.HTTPError, OSError, KeyError, ValueError, RuntimeError) as exc:
-            self._set_badge(self.update_status, "Verification failed", "negative")
-            self.show_error(str(exc))
+        if self._update_download_worker is not None and self._update_download_worker.isRunning():
+            return
+        release_envelope = self._pending_release
+        self.download_update_button.setEnabled(False)
+        self.check_updates_button.setEnabled(False)
+        self.install_update_button.setEnabled(False)
+        self._set_badge(self.update_status, "Downloading and verifying update...", "neutral")
+        worker = UpdateWorker(
+            lambda: self.update_service.download_and_verify(release_envelope)
+        )
+        self._update_download_worker = worker
+        _ACTIVE_UPDATE_WORKERS.add(worker)
+        worker.succeeded.connect(self._on_update_download_succeeded)
+        worker.failed.connect(self._on_update_download_failed)
+        worker.finished.connect(self._on_update_worker_finished)
+        worker.finished.connect(worker.deleteLater)
+        worker.finished.connect(lambda worker=worker: _ACTIVE_UPDATE_WORKERS.discard(worker))
+        worker.start()
+
+    def _on_update_download_succeeded(self, package_path: object) -> None:
+        if not isinstance(package_path, Path):
+            self._on_update_download_failed("The verified package path is invalid")
+            return
+        self._verified_package = package_path
+        self.check_updates_button.setEnabled(True)
+        self.download_update_button.setEnabled(False)
+        self.install_update_button.setEnabled(True)
+        self._set_badge(self.update_status, "Package verified", "positive")
+        answer = QMessageBox.question(
+            self,
+            "Verified update ready",
+            "The update passed signature and package verification. Install it now? "
+            "Windows may request administrator approval for the existing installation location.",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.Yes,
+        )
+        if answer == QMessageBox.StandardButton.Yes:
+            self._launch_verified_installer()
+
+    def _on_update_download_failed(self, error: str) -> None:
+        self.check_updates_button.setEnabled(True)
+        self.download_update_button.setEnabled(True)
+        self.install_update_button.setEnabled(self._verified_package is not None)
+        self._set_badge(self.update_status, "Update verification failed", "negative")
+        self.show_error(f"The update was not installed: {error}")
 
     def install_update(self) -> None:
         if self._verified_package is None:
             self.show_error("Download and verify the update before installing it.")
             return
-        try:
-            self.update_service.install(self._verified_package)
-            self._set_badge(self.update_status, "Installer launched", "positive")
-            self.update_status.setToolTip("Approve the Windows prompt to continue.")
-        except (OSError, ValueError, RuntimeError) as exc:
-            self._set_badge(self.update_status, "Install failed", "negative")
-            self.show_error(str(exc))
+        answer = QMessageBox.question(
+            self,
+            "Install Intentra update",
+            "Install the verified update now? Windows may request administrator approval "
+            "for the existing installation location.",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if answer == QMessageBox.StandardButton.Yes:
+            self._launch_verified_installer()
+
+    def _launch_verified_installer(self) -> None:
+        if self._verified_package is None:
+            self.show_error("Download and verify the update before installing it.")
+            return
+        self.install_update_button.setEnabled(False)
+        self._set_badge(self.update_status, "Launching installer...", "neutral")
+        worker = UpdateWorker(lambda: self.update_service.install(self._verified_package))
+        self._update_install_worker = worker
+        _ACTIVE_UPDATE_WORKERS.add(worker)
+        worker.succeeded.connect(self._on_update_install_succeeded)
+        worker.failed.connect(self._on_update_install_failed)
+        worker.finished.connect(self._on_update_worker_finished)
+        worker.finished.connect(worker.deleteLater)
+        worker.finished.connect(lambda worker=worker: _ACTIVE_UPDATE_WORKERS.discard(worker))
+        worker.start()
+
+    def _on_update_install_succeeded(self, _result: object) -> None:
+        self._set_badge(self.update_status, "Installer launched", "positive")
+        self.update_status.setToolTip("Approve the Windows prompt to continue.")
+        QTimer.singleShot(500, self.close)
+
+    def _on_update_install_failed(self, error: str) -> None:
+        self.install_update_button.setEnabled(True)
+        self._set_badge(self.update_status, "Install failed", "negative")
+        self.show_error(f"The verified update could not be installed: {error}")
 
     def _refresh_controls(self) -> None:
         has_pipeline = self.pipeline is not None
@@ -478,4 +642,5 @@ class MainWindow(QMainWindow):
         if self.pipeline:
             self.pipeline.stop()
         self.lifecycle.close()
+        self.update_service.api_client.close()
         event.accept()

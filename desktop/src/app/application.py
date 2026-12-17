@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import logging
+
 import httpx
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication
@@ -7,6 +9,9 @@ from PySide6.QtWidgets import QApplication
 from app.configuration import DesktopConfig
 from app.lifecycle import ApplicationLifecycle
 from input_control.mouse_controller import MouseController
+from services.api_client import ApiClient
+from services.update_recovery import UpdateRecoveryManager
+from services.version import APP_VERSION
 from services.update_service import UpdateService
 from ui.main_window import MainWindow
 from user.user_settings import UserSettings
@@ -23,13 +28,23 @@ class IntentraApp:
         self.lifecycle = ApplicationLifecycle(self.config)
         self.window: MainWindow | None = None
         self.pipeline: FramePipeline | None = None
+        self.update_api_client = ApiClient(self.config.server_base_url)
+        self.update_recovery = UpdateRecoveryManager.from_runtime()
         self._pairing_timer: QTimer | None = None
         self._retry_timer: QTimer | None = None
         self._settings_timer: QTimer | None = None
 
     def run(self) -> int:
         application = QApplication.instance() or QApplication([])
-        update_service = UpdateService(self.lifecycle.api_client, self.config.update_public_key)
+        try:
+            self.update_recovery.reconcile_runtime_start(APP_VERSION)
+        except (OSError, ValueError, RuntimeError):
+            logging.exception("Could not reconcile an interrupted Intentra update")
+        update_service = UpdateService(
+            self.update_api_client,
+            self.config.update_public_key,
+            self.config.update_channel,
+        )
         self.window = MainWindow(self.lifecycle, update_service)
         self.window.show()
         try:
@@ -38,7 +53,14 @@ class IntentraApp:
         except (ConnectionError, httpx.HTTPError, OSError, RuntimeError) as exc:
             self.window.show_error(str(exc))
             self._start_connection_retry()
+        QTimer.singleShot(0, self._mark_update_healthy)
         return application.exec()
+
+    def _mark_update_healthy(self) -> None:
+        try:
+            self.update_recovery.mark_healthy(APP_VERSION)
+        except (OSError, ValueError, RuntimeError):
+            logging.exception("Could not record Intentra update health")
 
     def _apply_lifecycle_result(self, result: dict) -> None:
         if result["status"] == "pairing_required":

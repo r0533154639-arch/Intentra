@@ -1,11 +1,8 @@
-import sys
 from pathlib import Path
 
+from app.paths import resource_path
 
-if getattr(sys, "frozen", False):
-    MODEL_DIRECTORY = Path(getattr(sys, "_MEIPASS")) / "models"
-else:
-    MODEL_DIRECTORY = Path(__file__).resolve().parents[2] / "models"
+MODEL_DIRECTORY = resource_path("models")
 FACE_LANDMARKER_MODEL = MODEL_DIRECTORY / "face_landmarker.task"
 HAND_LANDMARKER_MODEL = MODEL_DIRECTORY / "hand_landmarker.task"
 

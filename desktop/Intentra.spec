@@ -1,28 +1,40 @@
 # -*- mode: python ; coding: utf-8 -*-
-
 from pathlib import Path
 
 from PyInstaller.utils.hooks import collect_all, collect_submodules
 
 
-ROOT = Path(SPECPATH)
-models = [
-    (str(ROOT / "models" / "face_landmarker.task"), "models"),
-    (str(ROOT / "models" / "hand_landmarker.task"), "models"),
+DESKTOP = Path(SPECPATH)
+SRC = DESKTOP / "src"
+datas = [
+    (str(DESKTOP / "models"), "models"),
 ]
-release_environment = ROOT / "build" / "intentra.env"
-if not release_environment.is_file():
-    raise FileNotFoundError(f"Release API configuration is missing: {release_environment}")
+
+release_config = DESKTOP / "build" / "intentra.env"
+if not release_config.is_file():
+    raise FileNotFoundError(f"Release API configuration is missing: {release_config}")
+datas.append((str(release_config), "."))
 
 mediapipe_datas, mediapipe_binaries, mediapipe_hiddenimports = collect_all("mediapipe")
 pynput_hiddenimports = collect_submodules("pynput")
+datas.extend(mediapipe_datas)
 
-analysis = Analysis(
-    ["src/main.py"],
-    pathex=[str(ROOT / "src")],
+a = Analysis(
+    [str(SRC / "main.py")],
+    pathex=[str(SRC)],
     binaries=mediapipe_binaries,
-    datas=models + mediapipe_datas + [(str(release_environment), ".")],
-    hiddenimports=mediapipe_hiddenimports + pynput_hiddenimports + ["win32timezone"],
+    datas=datas,
+    hiddenimports=mediapipe_hiddenimports
+    + pynput_hiddenimports
+    + [
+        "win32api",
+        "win32con",
+        "win32crypt",
+        "win32gui",
+        "win32security",
+        "pywintypes",
+        "win32timezone",
+    ],
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
@@ -31,17 +43,25 @@ analysis = Analysis(
     optimize=0,
 )
 pyz = PYZ(analysis.pure)
+
 exe = EXE(
     pyz,
-    analysis.scripts,
-    analysis.binaries,
-    analysis.datas,
+    a.scripts,
     [],
+    exclude_binaries=True,
     name="Intentra",
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
-    upx=True,
+    upx=False,
     console=False,
-    disable_windowed_traceback=False,
+)
+
+coll = COLLECT(
+    exe,
+    a.binaries,
+    a.datas,
+    strip=False,
+    upx=False,
+    name="Intentra",
 )

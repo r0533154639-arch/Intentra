@@ -71,12 +71,13 @@ python scripts\download_models.py
 python src/main.py
 ```
 
-Windows users can also download the standalone executable from **Devices** in
-the web app. It includes the MediaPipe models and connects to the production API;
-no Python installation or command-line setup is needed. A new public GitHub
-Release, created by pushing a `v*` tag, publishes the executable at the direct
-download URL used by the page. The generated executable is kept out of the web
-Docker image.
+Windows users can also download the installer from **Devices** in the web app.
+It includes the MediaPipe models and connects to the production API; no Python
+installation or command-line setup is needed. A new public GitHub Release,
+created by pushing a `v*` tag, publishes the installer at the direct download
+URL used by the page. Configure the `INTENTRA_UPDATE_PUBLIC_KEY` repository
+secret before publishing a release. The generated installer is kept out of the
+web Docker image.
 
 On first desktop launch, the app displays a one-time pairing code. Sign in
 to the web app, open **Devices**, and enter that code. Once paired, the
@@ -116,22 +117,18 @@ npm install
 npm run build
 ```
 
+Build a distributable Windows desktop installer with
+`build-windows-installer.ps1`. The process and required release environment
+variables are documented in [desktop packaging](docs/desktop-packaging.md).
+
 ## Signed desktop releases
 
-The backend exposes update metadata only for releases published to the
-MongoDB `updates` collection. Generate an encrypted Ed25519 signing key
-outside the repository and configure its public key for the desktop app:
-
-```powershell
-python server\scripts\generate_update_keys.py --private-key C:\secure\intentra-release.private.pem --password-env-var INTENTRA_UPDATE_SIGNING_PASSWORD
-$env:INTENTRA_UPDATE_PUBLIC_KEY = "<public key printed by the command>"
-```
-
-Set `INTENTRA_UPDATE_SIGNING_PASSWORD` through a secure release environment.
-Publish a Windows installer from that environment using
-`server\scripts\publish_release.py`. The desktop verifies the package
-SHA-256 and Ed25519 signature before offering Windows elevation to run it.
-Never commit or distribute the private signing key.
+Desktop releases use signed canonical manifests and separate `stable` and
+`test` signing keys. The private signing keys must remain encrypted and
+outside the repository; only the selected public key is embedded in a desktop
+build. See [the update signing and rotation procedure](docs/updates.md) before
+creating or publishing a release. The build and publisher require an explicit
+channel and refuse missing signing configuration.
 
 ## Notes
 

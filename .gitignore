@@ -47,3 +47,8 @@ Thumbs.db
 EOF
 # NetFree certificates - do not commit
 server/certs/
+
+# Intentra release signing keys; keep all private material outside the repository.
+/release-keys/
+**/intentra-*-private.pem
+**/intentra-*-private.key

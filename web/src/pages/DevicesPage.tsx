@@ -77,7 +77,7 @@ export default function DevicesPage() {
         </div>
         <a
           className="button button-primary desktop-download-button"
-          href="https://github.com/r0533154639-arch/INTENTRA/releases/latest/download/Intentra.exe"
+          href="https://github.com/r0533154639-arch/INTENTRA/releases/latest/download/Intentra-Setup.exe"
           download
         >
           Download Desktop App
