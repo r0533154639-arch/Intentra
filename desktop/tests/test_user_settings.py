@@ -2,7 +2,7 @@ from gestures.gesture_config import GestureConfig
 from user.user_settings import UserSettings
 
 
-def test_older_settings_payload_uses_safe_disabled_gesture_defaults():
+def test_older_settings_payload_uses_safe_gesture_defaults():
     settings = UserSettings.from_server_payload(
         {
             "user_id": "user-1",
@@ -15,9 +15,10 @@ def test_older_settings_payload_uses_safe_disabled_gesture_defaults():
 
     assert settings.user_id == "user-1"
     assert settings.pinch_threshold == 0.1
-    try:
-        GestureConfig.from_settings(settings.as_server_payload())
-    except ValueError:
-        pass
-    else:
-        raise AssertionError("Incomplete legacy gesture settings must remain disabled")
+    assert settings.short_pinch_max_duration_ms == 200
+    assert settings.double_click_interval_ms == 400
+    assert settings.right_click_hold_ms == 600
+    assert settings.movement_threshold == 0.1
+    assert settings.precise_sensitivity == 1.0
+    config = GestureConfig.from_settings(settings.as_server_payload())
+    assert config.pinch_threshold == 0.1

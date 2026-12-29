@@ -25,6 +25,7 @@ class FaceTracker:
         )
         self._landmarker = vision.FaceLandmarker.create_from_options(options)
         self._last_timestamp_ms = -1
+        self._head_reference: tuple[float, float] | None = None
 
     @staticmethod
     def _eye_feature(
@@ -53,6 +54,21 @@ class FaceTracker:
         right = cls._eye_feature(landmarks, RIGHT_IRIS, (362, 263), (386, 374))
         return np.asarray((*left, *right), dtype=np.float64)
 
+    @staticmethod
+    def compensate_for_head(
+        features: np.ndarray,
+        head_position: tuple[float, float],
+        head_reference: tuple[float, float],
+    ) -> np.ndarray:
+        compensated = features.copy()
+        head_dx = head_position[0] - head_reference[0]
+        head_dy = head_position[1] - head_reference[1]
+        compensated[0] -= head_dx
+        compensated[2] -= head_dx
+        compensated[1] -= head_dy
+        compensated[3] -= head_dy
+        return compensated
+
     def process(self, frame, timestamp_ms: int) -> np.ndarray | None:
         if timestamp_ms <= self._last_timestamp_ms:
             timestamp_ms = self._last_timestamp_ms + 1
@@ -62,7 +78,20 @@ class FaceTracker:
         result = self._landmarker.detect_for_video(image, timestamp_ms)
         if not result.face_landmarks:
             return None
-        return self.extract_eye_features(result.face_landmarks[0])
+        landmarks = result.face_landmarks[0]
+        features = self.extract_eye_features(landmarks)
+        if not np.isfinite(features).all():
+            return None
+
+        head_indexes = (10, 152, 234, 454)
+        head_x = float(np.mean([landmarks[index].x for index in head_indexes]))
+        head_y = float(np.mean([landmarks[index].y for index in head_indexes]))
+        if self._head_reference is None:
+            self._head_reference = (head_x, head_y)
+        head_dx = head_x - self._head_reference[0]
+        head_dy = head_y - self._head_reference[1]
+
+        return self.compensate_for_head(features, (head_x, head_y), self._head_reference)
 
     def close(self) -> None:
         self._landmarker.close()

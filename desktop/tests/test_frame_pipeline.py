@@ -42,6 +42,10 @@ class FakeGazeEstimator:
     def estimate(self, features, sensitivity, smoothing):
         return SimpleNamespace(x=0.5, y=0.5)
 
+    @staticmethod
+    def map_to_screen(gaze, width, height):
+        return int(gaze.x * (width - 1)), int(gaze.y * (height - 1))
+
 
 def test_failsafe_pauses_control_without_stopping_eye_detection():
     camera = FakeCamera()

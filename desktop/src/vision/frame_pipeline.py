@@ -192,11 +192,16 @@ class FramePipeline:
                                     smoothing=settings.smoothing,
                                 )
                                 screen_width, screen_height = pyautogui.size()
+                                cursor_x, cursor_y = self.gaze_estimator.map_to_screen(
+                                    gaze,
+                                    screen_width,
+                                    screen_height,
+                                )
                                 self.dispatcher.dispatch(
                                     "MOVE_CURSOR",
                                     {
-                                        "x": gaze.x * (screen_width - 1),
-                                        "y": gaze.y * (screen_height - 1),
+                                        "x": cursor_x,
+                                        "y": cursor_y,
                                     },
                                 )
                             if self._gesture_detector:

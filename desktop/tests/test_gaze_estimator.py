@@ -1,7 +1,9 @@
 import numpy as np
+import pytest
 
 from vision.calibration import CalibrationSession
-from vision.gaze_estimator import GazeEstimator
+from vision.face_tracker import FaceTracker
+from vision.gaze_estimator import GazeEstimator, GazeSample
 
 
 def test_gaze_estimator_fits_and_persists_calibration():
@@ -31,3 +33,50 @@ def test_calibration_session_requires_all_nine_targets():
         session.capture(features)
     assert session.complete
     assert len(session.samples) == 9
+
+
+def test_invalid_estimate_features_are_rejected():
+    estimator = GazeEstimator()
+    samples = []
+    for x in (0.1, 0.5, 0.9):
+        for y in (0.1, 0.5, 0.9):
+            samples.append((np.array([x, y, x, y]), (x, y)))
+    estimator.calibrate(samples)
+
+    try:
+        estimator.estimate([0.5, 0.5, 0.5, np.nan], smoothing=0.5)
+    except ValueError as exc:
+        assert "invalid" in str(exc).lower()
+    else:
+        raise AssertionError("Invalid eye features must be rejected")
+
+
+def test_screen_coordinate_mapping_covers_edges_and_resolutions():
+    assert GazeEstimator.map_to_screen(GazeSample(0.0, 0.0), 1920, 1080) == (0, 0)
+    assert GazeEstimator.map_to_screen(GazeSample(1.0, 1.0), 1920, 1080) == (1919, 1079)
+    assert GazeEstimator.map_to_screen(GazeSample(0.5, 0.5), 1366, 768) == (683, 384)
+    assert GazeEstimator.map_to_screen(GazeSample(-0.5, 2.0), 1366, 768) == (0, 767)
+
+
+def test_small_movement_uses_dead_zone():
+    estimator = GazeEstimator()
+    samples = []
+    for x in (0.1, 0.5, 0.9):
+        for y in (0.1, 0.5, 0.9):
+            samples.append((np.array([x, y, x, y]), (x, y)))
+    estimator.calibrate(samples)
+
+    first = estimator.estimate([0.5, 0.5, 0.5, 0.5], smoothing=0.5)
+    second = estimator.estimate([0.5001, 0.5001, 0.5001, 0.5001], smoothing=0.5)
+    assert second == first
+
+
+def test_head_movement_is_compensated():
+    reference_features = np.array([0.50, 0.50, 0.50, 0.50])
+    baseline = (0.50, 0.50)
+    moved = FaceTracker.compensate_for_head(reference_features, (0.52, 0.47), baseline)
+
+    assert moved[0] == pytest.approx(0.48)
+    assert moved[1] == pytest.approx(0.53)
+    assert moved[2] == pytest.approx(0.48)
+    assert moved[3] == pytest.approx(0.53)

@@ -2,7 +2,7 @@
 
 ## Current Execution State
 
-- Current task: Task 1 - Registration and Password Validation
+- Current task: Task 2 - Gesture Settings and Default Values
 - Status: COMPLETE
 - Branch: `feature/ui-design-release`
 - Latest commit: `c4d1cde Merge branch 'Package_Desktop_Application_into_a_Windows_Installer' into feature/ui-design-release`
@@ -96,8 +96,8 @@
 |---|---|---|
 | 0 | Initial Inspection and Baseline | COMPLETE |
 | 1 | Registration and Password Validation | COMPLETE |
-| 2 | Gesture Settings and Default Values | NOT STARTED |
-| 3 | Eye Tracking Accuracy | NOT STARTED |
+| 2 | Gesture Settings and Default Values | COMPLETE |
+| 3 | Eye Tracking Accuracy | COMPLETE |
 | 4 | Calibration Reliability | NOT STARTED |
 | 5 | Cursor Stability, Blinking and Smoothing | NOT STARTED |
 | 6 | Screen Boundary Stability | NOT STARTED |
@@ -110,6 +110,63 @@
 | 13 | PROJECT_INFO and Submission Documentation | NOT STARTED |
 | 14 | Final Regression Testing | NOT STARTED |
 | 15 | Final Release and Deployment Verification | NOT STARTED |
+
+## Task 3 - Eye Tracking Accuracy
+
+- Status: COMPLETE
+- Root cause: the pipeline used an unbounded linear estimate, only fixed smoothing, and direct normalized-to-pixel scaling. It also lacked explicit head-position compensation and invalid-feature handling.
+- Files changed:
+  - `desktop/src/vision/gaze_estimator.py`
+  - `desktop/src/vision/face_tracker.py`
+  - `desktop/src/vision/frame_pipeline.py`
+  - `desktop/tests/test_gaze_estimator.py`
+  - `desktop/tests/test_frame_pipeline.py`
+- Implementation details:
+  - Added normalized prediction clamping and dead-zone filtering.
+  - Added adaptive smoothing that is more responsive to larger movements.
+  - Added sensitivity range validation.
+  - Added deterministic screen-coordinate mapping for all resolutions and screen edges.
+  - Added head-position drift compensation relative to the first stable face reference.
+  - Added invalid-feature rejection and safe pipeline screen scaling.
+- Tests executed:
+  - `python -m pytest tests/test_gaze_estimator.py tests/test_frame_pipeline.py tests/test_mouse_controller.py -q`
+  - `git diff --check`
+- Actual test results:
+  - 8 focused eye tracking tests passed.
+  - Patch whitespace check passed.
+- Known limitations:
+  - Head compensation and edge behavior are unit/algorithm verified, not live-camera verified.
+  - Real accuracy across different users, lighting, and camera hardware still requires manual Windows testing.
+
+## Task 2 - Gesture Settings and Default Values
+
+- Status: COMPLETE
+- Root cause: the server and Web UI used zeros or incomplete placeholders, and the Desktop did not replace missing or zero gesture fields with functional defaults.
+- Files changed:
+  - `server/app/schemas/settings.py`
+  - `server/tests/test_gesture_settings_defaults.py`
+  - `desktop/src/user/user_settings.py`
+  - `desktop/tests/test_user_settings.py`
+  - `web/src/pages/SettingsPage.tsx`
+  - `web/src/styles.css`
+- Implementation details:
+  - Added safe functional gesture and scroll defaults.
+  - Missing and zero placeholders are normalized safely on server and Desktop.
+  - Valid existing settings remain preserved.
+  - Added range and relationship validation.
+  - Added Reset to Defaults and short setting explanations in the Web UI.
+- Tests executed:
+  - `python -m pytest tests/test_gesture_settings_defaults.py -q`
+  - `python -m pytest tests/test_user_settings.py -q`
+  - `npm run build`
+  - `git diff --check`
+- Actual test results:
+  - Server settings tests: 4 passed.
+  - Desktop legacy settings test: 1 passed.
+  - Web production build: passed.
+  - Whitespace check: passed.
+- Known limitations:
+  - Live gesture behavior and persisted reset behavior require an authenticated Web/Desktop environment and camera hardware.
 
 ## Task 1 - Registration and Password Validation
 

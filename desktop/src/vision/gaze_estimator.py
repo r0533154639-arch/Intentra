@@ -17,6 +17,7 @@ class GazeEstimator:
         self._coefficients: np.ndarray | None = None
         self._previous: np.ndarray | None = None
         self.sample_count = 0
+        self.dead_zone = 0.0015
 
     @property
     def is_calibrated(self) -> bool:
@@ -75,6 +76,14 @@ class GazeEstimator:
             "sample_count": self.sample_count,
         }
 
+    @staticmethod
+    def map_to_screen(gaze: "GazeSample", width: int, height: int) -> tuple[int, int]:
+        if width <= 0 or height <= 0:
+            raise ValueError("Screen dimensions must be positive")
+        x = float(np.clip(gaze.x, 0.0, 1.0)) * (width - 1)
+        y = float(np.clip(gaze.y, 0.0, 1.0)) * (height - 1)
+        return int(x + 0.5), int(y + 0.5)
+
     def estimate(
         self,
         eye_features: Sequence[float],
@@ -85,6 +94,9 @@ class GazeEstimator:
             raise RuntimeError("Gaze must be calibrated before estimating screen coordinates")
         if not 0 <= smoothing < 1:
             raise ValueError("Smoothing must be at least 0 and less than 1")
+        if not np.isfinite(sensitivity) or sensitivity <= 0:
+            raise ValueError("Sensitivity must be positive")
+        sensitivity = float(min(max(sensitivity, 0.01), 10.0))
         values = np.asarray(eye_features, dtype=np.float64)
         if values.shape != (4,) or not np.isfinite(values).all():
             raise ValueError("Eye feature vector is invalid")
@@ -96,5 +108,11 @@ class GazeEstimator:
             self._previous = predicted
         else:
             alpha = 1.0 - smoothing
+            distance = float(np.linalg.norm(predicted - self._previous))
+            if distance < self.dead_zone:
+                return GazeSample(float(self._previous[0]), float(self._previous[1]))
+            adaptive_factor = 1.0 + min(distance * 5.0, 1.0)
+            alpha = min(0.9, alpha * adaptive_factor)
             self._previous = alpha * predicted + (1.0 - alpha) * self._previous
+            self._previous = np.clip(self._previous, 0.0, 1.0)
         return GazeSample(float(self._previous[0]), float(self._previous[1]))
