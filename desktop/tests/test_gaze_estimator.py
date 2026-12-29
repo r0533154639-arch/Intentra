@@ -122,3 +122,18 @@ def test_bad_calibration_does_not_replace_valid_calibration():
     else:
         raise AssertionError("Low-quality calibration must be rejected")
     assert estimator.to_dict()["coefficients"] == valid["coefficients"]
+
+
+def test_large_jump_is_capped_and_invalid_recovery_is_bounded():
+    estimator = GazeEstimator()
+    samples = []
+    for x in (0.1, 0.5, 0.9):
+        for y in (0.1, 0.5, 0.9):
+            samples.append((np.array([x, y, x, y]), (x, y)))
+    estimator.calibrate(samples)
+
+    first = estimator.estimate([0.5, 0.5, 0.5, 0.5], smoothing=0.0)
+    estimator.mark_invalid()
+    recovered = estimator.estimate([0.9, 0.9, 0.9, 0.9], smoothing=0.0)
+    distance = ((recovered.x - first.x) ** 2 + (recovered.y - first.y) ** 2) ** 0.5
+    assert distance <= 0.041

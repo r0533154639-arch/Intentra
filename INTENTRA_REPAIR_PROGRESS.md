@@ -99,7 +99,7 @@
 | 2 | Gesture Settings and Default Values | COMPLETE |
 | 3 | Eye Tracking Accuracy | COMPLETE |
 | 4 | Calibration Reliability | COMPLETE |
-| 5 | Cursor Stability, Blinking and Smoothing | NOT STARTED |
+| 5 | Cursor Stability, Blinking and Smoothing | COMPLETE |
 | 6 | Screen Boundary Stability | NOT STARTED |
 | 7 | Scrolling | NOT STARTED |
 | 8 | Camera Permission and Lifecycle | NOT STARTED |
@@ -110,6 +110,30 @@
 | 13 | PROJECT_INFO and Submission Documentation | NOT STARTED |
 | 14 | Final Regression Testing | NOT STARTED |
 | 15 | Final Release and Deployment Verification | NOT STARTED |
+
+## Task 5 - Cursor Stability, Blinking and Smoothing
+
+- Status: COMPLETE
+- Root cause: the gaze estimator had a fixed EMA/dead zone but no jump limit or explicit invalid-frame recovery latch, so a blinking or temporary landmark-loss recovery could cause a cursor jump.
+- Files changed:
+  - `desktop/src/vision/gaze_estimator.py`
+  - `desktop/src/vision/frame_pipeline.py`
+  - `desktop/tests/test_gaze_estimator.py`
+- Implementation details:
+  - Added a maximum normalized cursor step to reject extreme measurement jumps.
+  - Added invalid-frame marking for face/eye landmark loss.
+  - Added bounded recovery movement after invalid frames.
+  - Preserved the existing dead zone and adaptive smoothing.
+  - The frame pipeline keeps the cursor unchanged while eye features are unavailable.
+- Tests executed:
+  - `python -m pytest tests/test_gaze_estimator.py tests/test_frame_pipeline.py tests/test_mouse_controller.py -q`
+  - `git diff --check`
+- Actual test results:
+  - 11 focused stability, frame, and mouse tests passed.
+  - Patch whitespace check passed.
+- Known limitations:
+  - Blink duration and real cursor latency require live camera/hardware testing.
+  - Configurable smoothing remains based on the existing settings field.
 
 ## Task 4 - Calibration Reliability
 

@@ -21,6 +21,8 @@ class GazeEstimator:
         self.sample_count = 0
         self.dead_zone = 0.0015
         self.calibration_quality: dict | None = None
+        self.max_normalized_step = 0.08
+        self._invalid_recovery = False
 
     @property
     def is_calibrated(self) -> bool:
@@ -97,6 +99,9 @@ class GazeEstimator:
             return False
         return True
 
+    def mark_invalid(self) -> None:
+        self._invalid_recovery = True
+
     def to_dict(self) -> dict:
         if self._coefficients is None:
             return {}
@@ -141,6 +146,16 @@ class GazeEstimator:
             distance = float(np.linalg.norm(predicted - self._previous))
             if distance < self.dead_zone:
                 return GazeSample(float(self._previous[0]), float(self._previous[1]))
+            if distance > self.max_normalized_step:
+                direction = predicted - self._previous
+                predicted = self._previous + direction * (self.max_normalized_step / distance)
+            if self._invalid_recovery:
+                recovery_step = min(0.04, self.max_normalized_step)
+                recovery_distance = float(np.linalg.norm(predicted - self._previous))
+                if recovery_distance > recovery_step:
+                    direction = predicted - self._previous
+                    predicted = self._previous + direction * (recovery_step / recovery_distance)
+                self._invalid_recovery = False
             adaptive_factor = 1.0 + min(distance * 5.0, 1.0)
             alpha = min(0.9, alpha * adaptive_factor)
             self._previous = alpha * predicted + (1.0 - alpha) * self._previous

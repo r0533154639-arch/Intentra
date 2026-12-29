@@ -180,6 +180,8 @@ class FramePipeline:
                     with self._features_lock:
                         self._eye_features.append(eye_features)
                     self.on_eye_features(eye_features)
+                elif hasattr(self.gaze_estimator, "mark_invalid"):
+                    self.gaze_estimator.mark_invalid()
 
                 if self._control_enabled.is_set():
                     try:
