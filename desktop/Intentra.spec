@@ -42,7 +42,7 @@ a = Analysis(
     noarchive=False,
     optimize=0,
 )
-pyz = PYZ(analysis.pure)
+pyz = PYZ(a.pure)
 
 exe = EXE(
     pyz,
