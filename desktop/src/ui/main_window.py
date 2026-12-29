@@ -429,6 +429,52 @@ class MainWindow(QMainWindow):
             return
         self.pipeline.set_control_enabled(False)
 
+        saved = self.settings.calibration_data if self.settings else {}
+        if saved:
+            import pyautogui
+
+            width, height = pyautogui.size()
+            saved_width = saved.get("screen_width")
+            saved_height = saved.get("screen_height")
+            compatible = (
+                saved_width is None
+                or saved_height is None
+                or (int(saved_width) == width and int(saved_height) == height)
+            )
+            if compatible:
+                choice = QMessageBox.question(
+                    self,
+                    "Reuse gaze calibration",
+                    "A saved calibration is available. Reuse it or perform a new calibration?",
+                    QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                    QMessageBox.StandardButton.Yes,
+                )
+                if choice == QMessageBox.StandardButton.Yes:
+                    try:
+                        self.pipeline.gaze_estimator.load(saved)
+                        self.show_ready(self.settings, "calibration_reused")
+                    except ValueError as exc:
+                        self.show_error(str(exc))
+                    self._refresh_controls()
+                    return
+            else:
+                choice = QMessageBox.question(
+                    self,
+                    "Calibration screen changed",
+                    "The saved calibration was created for a different resolution. "
+                    "Reuse it anyway or perform a new calibration?",
+                    QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                    QMessageBox.StandardButton.No,
+                )
+                if choice == QMessageBox.StandardButton.Yes:
+                    try:
+                        self.pipeline.gaze_estimator.load(saved)
+                        self.show_ready(self.settings, "calibration_reused")
+                    except ValueError as exc:
+                        self.show_error(str(exc))
+                    self._refresh_controls()
+                    return
+
         def save_calibration(data: dict):
             settings = self.lifecycle.save_calibration(data)
             self.pipeline.update_settings(settings)

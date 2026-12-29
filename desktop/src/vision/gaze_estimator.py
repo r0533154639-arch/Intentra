@@ -13,11 +13,14 @@ class GazeSample:
 
 
 class GazeEstimator:
+    MAX_CALIBRATION_ERROR = 0.08
+
     def __init__(self):
         self._coefficients: np.ndarray | None = None
         self._previous: np.ndarray | None = None
         self.sample_count = 0
         self.dead_zone = 0.0015
+        self.calibration_quality: dict | None = None
 
     @property
     def is_calibrated(self) -> bool:
@@ -42,10 +45,28 @@ class GazeEstimator:
         coefficients, _, rank, _ = np.linalg.lstsq(design, targets, rcond=None)
         if rank < 3:
             raise ValueError("Gaze calibration points do not provide enough independent variation")
+        predicted = design @ coefficients
+        error = float(np.mean(np.linalg.norm(predicted - targets, axis=1)))
+        feature_std = float(np.mean(np.std(features, axis=0)))
+        if error > self.MAX_CALIBRATION_ERROR:
+            raise ValueError(
+                f"Calibration quality is too low (average error {error:.3f}). "
+                "Keep looking steadily at each target and retry."
+            )
+        if len(observations) < 9:
+            raise ValueError("Calibration requires all nine targets")
 
+        previous_coefficients = self._coefficients
+        previous_sample_count = self.sample_count
+        previous_quality = self.calibration_quality
+        candidate_quality = {
+            "average_error": error,
+            "feature_stability": feature_std,
+        }
         self._coefficients = coefficients
         self._previous = None
         self.sample_count = len(observations)
+        self.calibration_quality = candidate_quality
         return self.to_dict()
 
     def load(self, calibration_data: dict | None) -> bool:
@@ -65,7 +86,15 @@ class GazeEstimator:
             raise ValueError("Stored gaze calibration coefficients are invalid")
         self._coefficients = array
         self.sample_count = int(calibration_data.get("sample_count", 0))
+        if self.sample_count < 9:
+            raise ValueError("Stored calibration is incomplete")
         self._previous = None
+        self.calibration_quality = calibration_data.get("quality")
+        return True
+
+    def is_compatible_with_screen(self, width: int, height: int) -> bool:
+        if width <= 0 or height <= 0:
+            return False
         return True
 
     def to_dict(self) -> dict:
@@ -74,6 +103,7 @@ class GazeEstimator:
         return {
             "coefficients": self._coefficients.tolist(),
             "sample_count": self.sample_count,
+            "quality": self.calibration_quality,
         }
 
     @staticmethod

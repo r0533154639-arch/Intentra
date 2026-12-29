@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import httpx
+import pyautogui
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QDialog,
@@ -161,7 +162,7 @@ class CalibrationWindow(QDialog):
         self.marker.raise_()
         self.instruction.setText(
             f"Look at target {self.session.current_index + 1} of "
-            f"{len(self.session.targets)}, then capture it."
+            f"{len(self.session.targets)}. Hold your gaze steady, then capture."
         )
         self.progress.setValue(self.session.current_index)
 
@@ -170,7 +171,21 @@ class CalibrationWindow(QDialog):
             self.session.capture(self.sample_provider())
             if self.session.complete:
                 self.gaze_estimator.calibrate(self.session.samples)
-                self.save_callback(self.gaze_estimator.to_dict())
+                calibration = self.gaze_estimator.to_dict()
+                width, height = pyautogui.size()
+                calibration["screen_width"] = width
+                calibration["screen_height"] = height
+                quality = calibration.get("quality") or {}
+                self.message.setStyleSheet(
+                    "background: #1f3a2d; border: 1px solid #4b7a61;"
+                    " border-radius: 10px; color: #d8f4e4; padding: 10px 14px;"
+                )
+                self.message.setText(
+                    f"Calibration complete. Quality accepted "
+                    f"(average error {quality.get('average_error', 0.0):.3f})."
+                )
+                self.message.show()
+                self.save_callback(calibration)
                 self.accept()
                 return
             self.message.clear()

@@ -28,7 +28,7 @@ def test_gaze_estimator_fits_and_persists_calibration():
 
 def test_calibration_session_requires_all_nine_targets():
     session = CalibrationSession()
-    features = [np.array([index / 15, index / 30, index / 45, index / 60]) for index in range(15)]
+    features = [np.array([0.5, 0.5, 0.5, 0.5]) for _ in range(15)]
     for _ in range(9):
         session.capture(features)
     assert session.complete
@@ -80,3 +80,45 @@ def test_head_movement_is_compensated():
     assert moved[1] == pytest.approx(0.53)
     assert moved[2] == pytest.approx(0.48)
     assert moved[3] == pytest.approx(0.53)
+
+
+def test_calibration_session_requires_stable_samples():
+    session = CalibrationSession(stability_samples=15, max_feature_std=0.01)
+    recent = [np.array([0.5, 0.5, 0.5, 0.5]) for _ in range(14)]
+    try:
+        session.capture(recent)
+    except ValueError as exc:
+        assert "more samples" in str(exc)
+    else:
+        raise AssertionError("Early capture must be rejected")
+
+    stable = [np.array([0.5, 0.5, 0.5, 0.5]) for _ in range(15)]
+    session.capture(stable)
+    assert session.current_index == 1
+
+    unstable = [np.array([0.5 + (index % 2) * 0.1, 0.5, 0.5, 0.5]) for index in range(15)]
+    try:
+        session.capture(unstable)
+    except ValueError as exc:
+        assert "not steady enough" in str(exc)
+    else:
+        raise AssertionError("Unstable gaze must be rejected")
+
+
+def test_bad_calibration_does_not_replace_valid_calibration():
+    estimator = GazeEstimator()
+    good = []
+    for x in (0.1, 0.5, 0.9):
+        for y in (0.1, 0.5, 0.9):
+            good.append((np.array([x, y, x, y]), (x, y)))
+    valid = estimator.calibrate(good)
+
+    good_targets = [(x, y) for x in (0.1, 0.5, 0.9) for y in (0.1, 0.5, 0.9)]
+    bad = [(np.array([0.5, 0.5, 0.5, 0.5]), target) for target in good_targets]
+    try:
+        estimator.calibrate(bad)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Low-quality calibration must be rejected")
+    assert estimator.to_dict()["coefficients"] == valid["coefficients"]

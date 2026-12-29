@@ -12,7 +12,13 @@ class CalibrationTarget:
 
 
 class CalibrationSession:
-    def __init__(self):
+    def __init__(self, stability_samples: int = 15, max_feature_std: float = 0.035):
+        if stability_samples < 5:
+            raise ValueError("Calibration stability requires at least five camera samples")
+        if max_feature_std <= 0:
+            raise ValueError("Calibration stability threshold must be greater than zero")
+        self.stability_samples = stability_samples
+        self.max_feature_std = max_feature_std
         self.targets = [
             CalibrationTarget(x, y)
             for y in (0.1, 0.5, 0.9)
@@ -34,11 +40,19 @@ class CalibrationSession:
     def capture(self, recent_features: list[np.ndarray]) -> None:
         if self.complete:
             raise RuntimeError("Calibration session is complete")
-        if len(recent_features) < 15:
-            raise ValueError("Keep your face visible and wait for more camera samples")
+        if len(recent_features) < self.stability_samples:
+            raise ValueError(
+                f"Keep looking steadily at the target for more samples "
+                f"({len(recent_features)} of {self.stability_samples})"
+            )
         target = self.current_target
-        features = np.asarray(recent_features[-15:], dtype=np.float64)
-        if features.shape != (15, 4) or not np.isfinite(features).all():
+        features = np.asarray(recent_features[-self.stability_samples:], dtype=np.float64)
+        if features.shape != (self.stability_samples, 4) or not np.isfinite(features).all():
             raise ValueError("Camera did not provide valid eye-tracking samples")
+        stability = float(np.mean(np.std(features, axis=0)))
+        if stability > self.max_feature_std:
+            raise ValueError(
+                "Gaze is not steady enough. Hold your head and eyes still, then retry."
+            )
         self.samples.append((features.mean(axis=0), (target.x, target.y)))
         self.current_index += 1

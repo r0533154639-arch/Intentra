@@ -98,7 +98,7 @@
 | 1 | Registration and Password Validation | COMPLETE |
 | 2 | Gesture Settings and Default Values | COMPLETE |
 | 3 | Eye Tracking Accuracy | COMPLETE |
-| 4 | Calibration Reliability | NOT STARTED |
+| 4 | Calibration Reliability | COMPLETE |
 | 5 | Cursor Stability, Blinking and Smoothing | NOT STARTED |
 | 6 | Screen Boundary Stability | NOT STARTED |
 | 7 | Scrolling | NOT STARTED |
@@ -110,6 +110,39 @@
 | 13 | PROJECT_INFO and Submission Documentation | NOT STARTED |
 | 14 | Final Regression Testing | NOT STARTED |
 | 15 | Final Release and Deployment Verification | NOT STARTED |
+
+## Task 4 - Calibration Reliability
+
+- Status: COMPLETE
+- Root cause: calibration capture accepted any group of samples immediately, with no stability or measurable quality gate, and saved calibration could be reused without an explicit choice.
+- Files changed:
+  - `desktop/src/vision/calibration.py`
+  - `desktop/src/vision/gaze_estimator.py`
+  - `desktop/src/ui/calibration_window.py`
+  - `desktop/src/ui/main_window.py`
+  - `desktop/tests/test_gaze_estimator.py`
+  - `server/app/schemas/settings.py`
+- Implementation details:
+  - Added a configurable stability sample interval and feature-deviation threshold.
+  - Early and unstable capture attempts are rejected with clear messages.
+  - Calibration now requires all nine targets and rejects average estimation error above an 8 percent normalized threshold.
+  - A valid previous calibration is not replaced until the candidate passes.
+  - The UI asks whether to reuse a saved calibration and warns when its resolution differs.
+  - Saved calibration data includes screen resolution and quality metrics.
+  - The backend now requires at least nine calibration samples.
+- Tests executed:
+  - `python -m pytest tests/test_gaze_estimator.py tests/test_frame_pipeline.py -q`
+  - `python -m pytest tests/test_gesture_settings_defaults.py -q`
+  - `python -m compileall -q src tests`
+  - `git diff --check`
+- Actual test results:
+  - Calibration and frame pipeline tests: 9 passed.
+  - Server settings validation tests: 4 passed.
+  - Desktop source and tests compiled successfully.
+  - Patch whitespace check passed.
+- Known limitations:
+  - The reuse dialog and live calibration UI were not operated against physical camera hardware.
+  - Actual visual calibration quality, resolution reuse behavior, and persistence after restart require manual Windows testing.
 
 ## Task 3 - Eye Tracking Accuracy
 

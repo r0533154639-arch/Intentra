@@ -140,9 +140,9 @@ class CalibrationUpdate(BaseModel):
             or len(coefficients) != 5
             or any(not isinstance(row, list) or len(row) != 2 for row in coefficients)
             or not isinstance(sample_count, int)
-            or sample_count < 5
+            or sample_count < 9
         ):
-            raise ValueError("Calibration must contain five coefficient rows and at least five samples")
+            raise ValueError("Calibration must contain five coefficient rows and at least nine samples")
         if any(
             not isinstance(number, (int, float)) or not math.isfinite(number)
             for row in coefficients
