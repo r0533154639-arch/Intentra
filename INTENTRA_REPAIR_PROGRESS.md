@@ -2,7 +2,7 @@
 
 ## Current Execution State
 
-- Current task: Task 1 - Registration and Password Validation
+- Current task: Task 2 - Gesture Settings and Default Values
 - Status: COMPLETE
 - Branch: `feature/ui-design-release`
 - Latest commit: `c4d1cde Merge branch 'Package_Desktop_Application_into_a_Windows_Installer' into feature/ui-design-release`
@@ -96,7 +96,7 @@
 |---|---|---|
 | 0 | Initial Inspection and Baseline | COMPLETE |
 | 1 | Registration and Password Validation | COMPLETE |
-| 2 | Gesture Settings and Default Values | NOT STARTED |
+| 2 | Gesture Settings and Default Values | COMPLETE |
 | 3 | Eye Tracking Accuracy | NOT STARTED |
 | 4 | Calibration Reliability | NOT STARTED |
 | 5 | Cursor Stability, Blinking and Smoothing | NOT STARTED |
@@ -147,4 +147,36 @@
 - Known limitations:
   - Successful registration and live network/server-error behavior could not be verified in this session without the FastAPI dependency mismatch being resolved and a test/available MongoDB environment.
   - The HTTP TestClient issue is pre-existing dependency/environment work and was not changed while completing this task.
+- Completion status: COMPLETE
+
+## Task 2 - Gesture Settings and Default Values
+
+- Root cause: the server and web UI used zero or incomplete placeholder values for gesture and scroll parameters. The Desktop fallback also used zeros and could construct an unusable `GestureConfig`.
+- Files changed:
+  - `server/app/schemas/settings.py`
+  - `server/tests/test_gesture_settings_defaults.py`
+  - `desktop/src/user/user_settings.py`
+  - `desktop/tests/test_user_settings.py`
+  - `web/src/pages/SettingsPage.tsx`
+  - `web/src/styles.css`
+- Implementation details:
+  - Added functional defaults for pinch, timing, movement, jitter, precise scrolling, fast scrolling, and scroll limits.
+  - Missing and zero gesture placeholders now receive safe server defaults.
+  - Valid existing settings remain unchanged.
+  - Desktop legacy payloads receive safe defaults for missing or zero fields.
+  - Added range and relationship validation for right-click hold, jitter, and sensitivity parameters.
+  - Added a Reset to Defaults action and short setting explanations to the Web settings page.
+- Tests executed:
+  - `python -m pytest tests/test_gesture_settings_defaults.py -q`
+  - `python -m pytest tests/test_user_settings.py -q`
+  - `npm run build`
+  - `git diff --check`
+- Actual test results:
+  - Server settings default tests: 4 passed.
+  - Desktop legacy settings migration test: 1 passed.
+  - Web TypeScript and production build: passed.
+  - Patch whitespace check: passed.
+- Known limitations:
+  - The existing `test_two_short_pinches_produce_one_double_click` failure remains and is outside this task's implementation scope.
+  - Actual camera/gesture behavior and live Reset persistence require hardware or authenticated integration testing.
 - Completion status: COMPLETE

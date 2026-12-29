@@ -7,21 +7,21 @@ import type { UserSettings } from '../types';
 const initialSettings: UserSettings = {
   gaze: { smoothing: 0.5, sensitivity: 1, calibration_data: {} },
   gestures: {
-    pinch_threshold: 0,
-    short_pinch_max_duration_ms: 0,
-    double_click_interval_ms: 0,
-    right_click_hold_ms: 0,
-    movement_threshold: 0,
-    jitter_threshold: 0,
+    pinch_threshold: 0.1,
+    short_pinch_max_duration_ms: 200,
+    double_click_interval_ms: 400,
+    right_click_hold_ms: 600,
+    movement_threshold: 0.1,
+    jitter_threshold: 0.001,
   },
   scroll: {
-    precise_sensitivity: 1,
+    precise_sensitivity: 100,
     movement_smoothing: 0,
-    max_scroll_speed: 0,
-    fast_scroll_threshold: 0,
-    fast_scroll_acceleration_threshold: 0,
-    fast_scroll_duration_ms: 0,
-    fast_scroll_intensity: 1,
+    max_scroll_speed: 10,
+    fast_scroll_threshold: 1.5,
+    fast_scroll_acceleration_threshold: 10,
+    fast_scroll_duration_ms: 300,
+    fast_scroll_intensity: 2,
   },
 };
 
@@ -87,6 +87,11 @@ export default function SettingsPage() {
       .finally(() => setLoading(false));
   }
 
+  function resetToDefaults() {
+    setSettings(initialSettings);
+    setMessage('Defaults restored. Save to apply them.');
+  }
+
   return (
     <form className="settings-form" onSubmit={onSubmit}>
       <div className="page-heading">
@@ -121,6 +126,7 @@ export default function SettingsPage() {
       </fieldset>
       <fieldset className="settings-section">
         <legend>Gestures</legend>
+        <p className="settings-section-help">Lower pinch and movement values make gestures easier to trigger. The hold, double-click, and scroll values are in milliseconds unless shown otherwise.</p>
         <label>
           <span>Pinch threshold</span>
           <input
@@ -181,6 +187,7 @@ export default function SettingsPage() {
       </fieldset>
       <fieldset className="settings-section">
         <legend>Scrolling</legend>
+        <p className="settings-section-help">Sensitivity controls precise movement. Fast-scroll thresholds detect quick wrist movement and should remain higher than normal motion.</p>
         <label>
           <span>Precise-scroll sensitivity</span>
           <input
@@ -253,6 +260,7 @@ export default function SettingsPage() {
       </fieldset>
       <div className="settings-actions">
         <button className="button button-primary" type="submit" disabled={!token || loading}>Save settings</button>
+        <button className="button" type="button" disabled={!token || loading} onClick={resetToDefaults}>Reset to Defaults</button>
         {message && <p className={`notice ${message === 'Settings saved.' ? 'notice-success' : 'notice-error'}`} role="status">{message}</p>}
       </div>
     </form>
