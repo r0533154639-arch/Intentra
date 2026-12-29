@@ -62,6 +62,10 @@ class FramePipeline:
         return self._control_enabled.is_set()
 
     @property
+    def camera_running(self) -> bool:
+        return bool(self._thread and self._thread.is_alive())
+
+    @property
     def gesture_error(self) -> str | None:
         return self._gesture_error
 
@@ -83,6 +87,16 @@ class FramePipeline:
         self.camera.stop()
         self.face_tracker.close()
         self.hand_tracker.close()
+
+    def stop_camera(self) -> None:
+        self.pause()
+        self._stop_event.set()
+        if self._thread and self._thread.is_alive():
+            self._thread.join(timeout=5)
+            if self._thread.is_alive():
+                raise TimeoutError("Camera processing thread did not stop in time")
+        self.camera.stop()
+        self._publish_status(face="stopped", hand="stopped")
 
     def pause(self) -> None:
         self._control_enabled.clear()

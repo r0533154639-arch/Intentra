@@ -77,3 +77,23 @@ def test_failsafe_pauses_control_without_stopping_eye_detection():
     assert statuses[-1]["control_notice"] == (
         "Paused: cursor reached a screen corner. Move it away, then re-enable control."
     )
+
+
+def test_camera_stop_releases_frame_resources():
+    camera = Mock()
+    camera.stop = Mock()
+    face_tracker = Mock()
+    hand_tracker = Mock()
+    pipeline = FramePipeline(
+        camera=camera,
+        face_tracker=face_tracker,
+        hand_tracker=hand_tracker,
+        gaze_estimator=FakeGazeEstimator(),
+        mouse_controller=Mock(),
+        settings=UserSettings(),
+        on_status=Mock(),
+        on_eye_features=Mock(),
+        on_error=Mock(),
+    )
+    pipeline.stop_camera()
+    camera.stop.assert_called_once_with()

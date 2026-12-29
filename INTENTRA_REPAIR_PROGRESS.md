@@ -102,7 +102,7 @@
 | 5 | Cursor Stability, Blinking and Smoothing | COMPLETE |
 | 6 | Screen Boundary Stability | COMPLETE |
 | 7 | Scrolling | COMPLETE |
-| 8 | Camera Permission and Lifecycle | NOT STARTED |
+| 8 | Camera Permission and Lifecycle | COMPLETE |
 | 9 | Web Authentication Persistence | NOT STARTED |
 | 10 | Website Explanation and Usability | NOT STARTED |
 | 11 | Desktop Distribution and Installer | NOT STARTED |
@@ -110,6 +110,34 @@
 | 13 | PROJECT_INFO and Submission Documentation | NOT STARTED |
 | 14 | Final Regression Testing | NOT STARTED |
 | 15 | Final Release and Deployment Verification | NOT STARTED |
+
+## Task 8 - Camera Permission and Lifecycle
+
+- Status: COMPLETE
+- Root cause: the frame pipeline automatically started the camera as soon as paired settings created the pipeline; there was no explicit consent state or stop-camera control.
+- Files changed:
+  - `desktop/src/vision/camera.py`
+  - `desktop/src/vision/frame_pipeline.py`
+  - `desktop/src/ui/main_window.py`
+  - `desktop/tests/test_camera_lifecycle.py`
+  - `desktop/tests/test_frame_pipeline.py`
+- Implementation details:
+  - Added an explicit camera permission dialog before first capture.
+  - Camera start no longer occurs before consent.
+  - Added Start Camera and Stop Camera controls.
+  - Added idempotent camera start and explicit resource release.
+  - Added `stop_camera()` to stop capture and processing without closing the pipeline object.
+  - Application close continues to stop the full pipeline and lifecycle resources.
+- Tests executed:
+  - `python -m pytest tests/test_camera_lifecycle.py tests/test_frame_pipeline.py -q`
+  - `python -m compileall -q src tests`
+  - `git diff --check`
+- Actual test results:
+  - 5 camera/frame lifecycle tests passed.
+  - Desktop source and tests compiled successfully.
+  - Patch whitespace check passed.
+- Known limitations:
+  - Actual first-launch consent behavior and Windows camera availability require manual hardware testing.
 
 ## Task 7 - Scrolling
 

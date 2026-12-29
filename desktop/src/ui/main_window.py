@@ -102,6 +102,8 @@ class MainWindow(QMainWindow):
         self.control_button.setObjectName("controlButton")
         self.calibration_button = QPushButton("Calibrate gaze")
         self.calibration_button.setObjectName("primaryButton")
+        self.camera_button = QPushButton("Start camera")
+        self.camera_button.setObjectName("primaryButton")
         self.settings_button = QPushButton("Local settings")
         self.update_status = self._badge("Not checked", "neutral")
         self.check_updates_button = QPushButton("Check for updates")
@@ -110,6 +112,7 @@ class MainWindow(QMainWindow):
 
         self.control_button.clicked.connect(self.toggle_control)
         self.calibration_button.clicked.connect(self.calibrate_gaze)
+        self.camera_button.clicked.connect(self.toggle_camera)
         self.settings_button.clicked.connect(self.open_local_settings)
         self.check_updates_button.clicked.connect(self.check_for_updates)
         self.download_update_button.clicked.connect(self.download_update)
@@ -216,6 +219,7 @@ class MainWindow(QMainWindow):
 
         action_row = QHBoxLayout()
         action_row.addWidget(self.calibration_button)
+        action_row.addWidget(self.camera_button)
         action_row.addStretch(1)
         layout.addLayout(action_row)
 
@@ -369,11 +373,54 @@ class MainWindow(QMainWindow):
 
     def set_pipeline(self, pipeline: FramePipeline) -> None:
         self.pipeline = pipeline
+        answer = QMessageBox.question(
+            self,
+            "Allow camera access",
+            "Intentra will use this computer's camera to detect your gaze and hand gestures. "
+            "Start camera capture now?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if answer != QMessageBox.StandardButton.Yes:
+            self._set_badge(self.camera_status, "Permission denied", "warning")
+            self.control_status.setText("Camera is stopped; permission was not granted")
+            self._refresh_controls()
+            return
         try:
             pipeline.start()
         except (OSError, RuntimeError) as exc:
             self.show_error(str(exc))
             return
+        self._refresh_controls()
+
+    def toggle_camera(self) -> None:
+        if self.pipeline is None:
+            self.show_error("The camera pipeline is not available.")
+            return
+        if self.pipeline.camera_running:
+            try:
+                self.pipeline.stop_camera()
+                self.control_status.setText("Camera stopped")
+                self._refresh_controls()
+            except (OSError, RuntimeError, TimeoutError) as exc:
+                self.show_error(str(exc))
+            return
+
+        answer = QMessageBox.question(
+            self,
+            "Allow camera access",
+            "Intentra will use this computer's camera to detect gaze and hand gestures.",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if answer != QMessageBox.StandardButton.Yes:
+            self.control_status.setText("Camera remains stopped")
+            self._refresh_controls()
+            return
+        try:
+            self.pipeline.start()
+        except (OSError, RuntimeError) as exc:
+            self.show_error(str(exc))
         self._refresh_controls()
 
     def update_pipeline_status(self, status: dict) -> None:
@@ -681,6 +728,9 @@ class MainWindow(QMainWindow):
         gaze_ready = self.pipeline.gaze_calibrated if self.pipeline else False
         self.calibration_button.setEnabled(has_pipeline)
         self.control_button.setEnabled(has_pipeline and gaze_ready)
+        camera_running = self.pipeline.camera_running if self.pipeline else False
+        self.camera_button.setEnabled(has_pipeline)
+        self.camera_button.setText("Stop camera" if camera_running else "Start camera")
         active = self.pipeline is not None and self.pipeline.control_enabled
         self.control_button.setText("Pause mouse control" if active else "Enable mouse control")
 

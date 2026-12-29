@@ -22,6 +22,10 @@ class CameraManager:
             self._capture.release()
             self._capture = None
 
+    @property
+    def is_started(self) -> bool:
+        return self._capture is not None
+
     def read_frame(self):
         if self._capture is None:
             raise RuntimeError("Camera has not been started")
