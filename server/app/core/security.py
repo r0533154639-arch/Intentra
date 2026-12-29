@@ -10,6 +10,8 @@ from app.database.mongo import get_collection
 
 pwd_context = CryptContext(schemes=["argon2"], deprecated="auto")
 
+MIN_PASSWORD_LENGTH = 12
+
 
 def hash_password(password: str) -> str:
     return pwd_context.hash(password)

@@ -5,7 +5,12 @@ from uuid import uuid4
 
 from pymongo.errors import DuplicateKeyError
 
-from app.core.security import create_access_token, hash_password, verify_password
+from app.core.security import (
+    MIN_PASSWORD_LENGTH,
+    create_access_token,
+    hash_password,
+    verify_password,
+)
 from app.database.mongo import get_collection
 from app.repositories.mongo_repository import MongoRepository
 
@@ -15,6 +20,8 @@ class AuthService:
         self.users = MongoRepository(get_collection("users"))
 
     def register(self, username: str, email: str, password: str) -> dict:
+        if len(password) < MIN_PASSWORD_LENGTH:
+            raise ValueError(f"Password must be at least {MIN_PASSWORD_LENGTH} characters long")
         normalized_email = email.strip().lower()
         if self.users.get_by_query({"username": username}):
             raise ValueError("Username already exists")

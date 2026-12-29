@@ -550,6 +550,19 @@ p {
   font-weight: 620;
 }
 
+.field-hint {
+  color: #667087;
+  font-size: 0.78rem;
+  font-weight: 450;
+}
+
+.field-error {
+  margin: 0;
+  color: #a5343d;
+  font-size: 0.82rem;
+  font-weight: 620;
+}
+
 .pairing-panel {
   display: grid;
   grid-template-columns: minmax(0, 1.25fr) minmax(190px, 1fr) auto;

@@ -1,5 +1,7 @@
 import { apiRequest } from './client';
 
+export const MIN_PASSWORD_LENGTH = 12;
+
 export function registerUser(payload: { username: string; email: string; password: string }) {
   return apiRequest<{ id: string; username: string; email: string }>('/api/auth/register', {
     method: 'POST',

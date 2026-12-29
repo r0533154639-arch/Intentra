@@ -1,19 +1,31 @@
 import { FormEvent, useState } from 'react';
-import { registerUser } from '../api/auth';
+import { MIN_PASSWORD_LENGTH, registerUser } from '../api/auth';
 
 export default function RegisterPage() {
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [message, setMessage] = useState('');
+  const [passwordError, setPasswordError] = useState('');
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
+    setMessage('');
+    setPasswordError('');
+    if (password.length < MIN_PASSWORD_LENGTH) {
+      setPasswordError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters long.`);
+      return;
+    }
     try {
       await registerUser({ username, email, password });
       setMessage('Registration successful');
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Registration failed');
+      const errorMessage = error instanceof Error ? error.message : 'Registration failed';
+      if (errorMessage.startsWith('Password must be at least')) {
+        setPasswordError(errorMessage);
+      } else {
+        setMessage(errorMessage);
+      }
     }
   }
 
@@ -50,10 +62,19 @@ export default function RegisterPage() {
             <input
               type="password"
               autoComplete="new-password"
+              minLength={MIN_PASSWORD_LENGTH}
+              maxLength={1024}
+              aria-invalid={passwordError ? 'true' : undefined}
+              aria-describedby={passwordError ? 'password-error' : undefined}
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                setPasswordError('');
+              }}
               placeholder="Create a password"
             />
+            <small className="field-hint">Use at least {MIN_PASSWORD_LENGTH} characters.</small>
+            {passwordError && <p className="field-error" id="password-error" role="alert">{passwordError}</p>}
           </label>
           <button className="button button-primary button-wide" type="submit">Create account</button>
           {message && <p className="notice notice-info" role="status">{message}</p>}
