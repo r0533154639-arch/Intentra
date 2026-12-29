@@ -99,3 +99,23 @@ def test_detector_rejects_unconfigured_thresholds():
         assert "Pinch threshold" in str(exc)
     else:
         raise AssertionError("Zero placeholder values must not enable gesture control")
+
+
+def test_small_accidental_movement_does_not_scroll():
+    detector = create_detector()
+    detector.update(0.05, (0.5, 0.5), 0)
+    assert detector.update(0.05, (0.501, 0.501), 100) == []
+    assert detector.update(0.2, (0.501, 0.501), 150) == []
+
+
+def test_precise_scroll_supports_both_directions():
+    detector = create_detector()
+    detector.update(0.05, (0.5, 0.5), 0)
+    down_events = detector.update(0.05, (0.5, 0.7), 1000)
+    assert down_events[0].context["amount"] != 0
+    assert down_events[0].context["mode"] == "precise"
+
+    upward = create_detector()
+    upward.update(0.05, (0.5, 0.7), 0)
+    up_events = upward.update(0.05, (0.5, 0.5), 1000)
+    assert up_events[0].context["amount"] != 0

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from math import hypot, copysign
+from math import hypot, copysign, isfinite
 
 from gestures.gesture_config import GestureConfig
 from gestures.gesture_state import GestureState
@@ -54,6 +54,10 @@ class GestureDetector:
     ) -> list[ActionEvent]:
         if self._last_time_ms is not None and timestamp_ms < self._last_time_ms:
             raise ValueError("Gesture timestamps must be monotonic")
+        if wrist_position is not None and (
+            not isfinite(wrist_position[0]) or not isfinite(wrist_position[1])
+        ):
+            return []
 
         events: list[ActionEvent] = []
         if (
@@ -148,12 +152,12 @@ class GestureDetector:
             self._fast_movement_y += delta_y
         else:
             self._movement_distance += delta
-            max_delta_y = self.config.max_scroll_speed * (elapsed_ms / 1000.0)
-            delta_y = copysign(min(abs(delta_y), max_delta_y), delta_y)
-            self._precise_scroll_y += delta_y
             if self._movement_distance >= self.config.movement_threshold:
                 self._precise_scroll = True
                 self.state = GestureState.PRECISE_SCROLL
+                max_delta_y = self.config.max_scroll_speed * (elapsed_ms / 1000.0)
+                delta_y = copysign(min(abs(delta_y), max_delta_y), delta_y)
+                self._precise_scroll_y += delta_y
             elif duration_ms >= self.config.short_pinch_max_duration_ms:
                 self.state = GestureState.HOLDING
 

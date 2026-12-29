@@ -1,4 +1,5 @@
 from actions.base_action import BaseAction
+import math
 
 
 class ScrollAction(BaseAction):
@@ -7,12 +8,16 @@ class ScrollAction(BaseAction):
 
     def execute(self, context):
         amount = context.get("amount", 0)
+        amount = float(amount)
+        if not math.isfinite(amount):
+            raise ValueError("Scroll amount must be finite")
+        amount = max(-100.0, min(100.0, amount))
         if context.get("mode") == "fast":
             self.mouse_controller.fast_scroll(
-                float(amount),
+                amount,
                 int(context["duration_ms"]),
                 context["cancel_event"],
             )
         else:
-            self.mouse_controller.scroll(float(amount))
+            self.mouse_controller.scroll(amount)
         return {"status": "scrolled", "amount": amount}

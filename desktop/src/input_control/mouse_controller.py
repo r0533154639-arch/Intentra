@@ -37,6 +37,10 @@ class MouseController:
         pyautogui.rightClick()
 
     def scroll(self, amount: float) -> None:
+        amount = float(amount)
+        if not math.isfinite(amount):
+            raise ValueError("Scroll amount must be finite")
+        amount = max(-100.0, min(100.0, amount))
         total = amount + self._scroll_remainder
         whole_steps = trunc(total)
         self._scroll_remainder = total - whole_steps

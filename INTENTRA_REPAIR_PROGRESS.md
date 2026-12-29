@@ -101,7 +101,7 @@
 | 4 | Calibration Reliability | COMPLETE |
 | 5 | Cursor Stability, Blinking and Smoothing | COMPLETE |
 | 6 | Screen Boundary Stability | COMPLETE |
-| 7 | Scrolling | NOT STARTED |
+| 7 | Scrolling | COMPLETE |
 | 8 | Camera Permission and Lifecycle | NOT STARTED |
 | 9 | Web Authentication Persistence | NOT STARTED |
 | 10 | Website Explanation and Usability | NOT STARTED |
@@ -110,6 +110,32 @@
 | 13 | PROJECT_INFO and Submission Documentation | NOT STARTED |
 | 14 | Final Regression Testing | NOT STARTED |
 | 15 | Final Release and Deployment Verification | NOT STARTED |
+
+## Task 7 - Scrolling
+
+- Status: COMPLETE
+- Root cause: scroll amounts were not validated or bounded across the detector/action/controller layers, and small movements accumulated precise-scroll output before reaching the movement threshold.
+- Files changed:
+  - `desktop/src/gestures/gesture_detector.py`
+  - `desktop/src/actions/scroll_action.py`
+  - `desktop/src/input_control/mouse_controller.py`
+  - `desktop/tests/test_gesture_detector.py`
+  - `desktop/tests/test_action_dispatcher.py`
+  - `desktop/tests/test_mouse_controller.py`
+- Implementation details:
+  - Added wrist-position finite-number checks.
+  - Prevented precise scrolling until the movement threshold is reached.
+  - Preserved upward/downward sign handling.
+  - Added finite scroll validation and safe amount clamping at action/controller boundaries.
+- Tests executed:
+  - Focused scrolling gesture/action/controller suite
+  - `git diff --check`
+- Actual test results:
+  - 15 focused scrolling tests passed.
+  - Patch whitespace check passed.
+- Known limitations:
+  - Live OS scrolling and hardware gesture behavior require manual Windows/camera testing.
+  - The unrelated pre-existing double-click test failure remains separate.
 
 ## Task 6 - Screen Boundary Stability
 

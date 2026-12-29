@@ -63,3 +63,15 @@ def test_move_keeps_operating_during_repeated_boundary_contact():
             controller.move(1919, 1079)
 
     assert move_to.call_count == 200
+
+
+def test_scroll_rejects_invalid_amount_and_handles_both_directions():
+    with patch("input_control.mouse_controller.pyautogui.scroll") as scroll:
+        controller = MouseController()
+        controller.scroll(3.0)
+        controller.scroll(-3.0)
+
+    assert scroll.call_count >= 2
+
+    with pytest.raises(ValueError, match="finite"):
+        controller.scroll(float("nan"))
