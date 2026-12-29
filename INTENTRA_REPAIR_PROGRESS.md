@@ -100,7 +100,7 @@
 | 3 | Eye Tracking Accuracy | COMPLETE |
 | 4 | Calibration Reliability | COMPLETE |
 | 5 | Cursor Stability, Blinking and Smoothing | COMPLETE |
-| 6 | Screen Boundary Stability | NOT STARTED |
+| 6 | Screen Boundary Stability | COMPLETE |
 | 7 | Scrolling | NOT STARTED |
 | 8 | Camera Permission and Lifecycle | NOT STARTED |
 | 9 | Web Authentication Persistence | NOT STARTED |
@@ -110,6 +110,28 @@
 | 13 | PROJECT_INFO and Submission Documentation | NOT STARTED |
 | 14 | Final Regression Testing | NOT STARTED |
 | 15 | Final Release and Deployment Verification | NOT STARTED |
+
+## Task 6 - Screen Boundary Stability
+
+- Status: COMPLETE
+- Root cause: cursor movement was clamped only by a one-pixel margin and coordinate types could reach PyAutoGUI as invalid/unsafe values.
+- Files changed:
+  - `desktop/src/input_control/mouse_controller.py`
+  - `desktop/src/actions/move_cursor.py`
+  - `desktop/tests/test_mouse_controller.py`
+- Implementation details:
+  - Added an eight-pixel safe edge margin instead of direct screen corners.
+  - Added finite-number validation before cursor movement.
+  - Added safe integer rounding and boundary clamping for negative, zero, out-of-range, and maximum coordinates.
+  - Move-cursor actions now validate required coordinates.
+- Tests executed:
+  - `python -m pytest tests/test_mouse_controller.py tests/test_frame_pipeline.py tests/test_gaze_estimator.py -q`
+  - `git diff --check`
+- Actual test results:
+  - 19 boundary, frame, and gaze tests passed.
+  - Patch whitespace check passed.
+- Known limitations:
+  - Physical Windows repeated-corner behavior still requires manual testing.
 
 ## Task 5 - Cursor Stability, Blinking and Smoothing
 

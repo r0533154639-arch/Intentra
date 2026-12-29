@@ -6,7 +6,9 @@ class MoveCursorAction(BaseAction):
         self.mouse_controller = mouse_controller
 
     def execute(self, context):
-        target_x = int(context["x"])
-        target_y = int(context["y"])
+        if "x" not in context or "y" not in context:
+            raise ValueError("Move-cursor action requires x and y coordinates")
+        target_x = float(context["x"])
+        target_y = float(context["y"])
         self.mouse_controller.move(target_x, target_y)
         return {"status": "moved", "x": target_x, "y": target_y}

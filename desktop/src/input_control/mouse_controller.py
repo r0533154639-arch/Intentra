@@ -2,13 +2,14 @@ from __future__ import annotations
 
 import threading
 import time
+import math
 from math import trunc
 
 import pyautogui
 
 
 class MouseController:
-    SAFE_EDGE_MARGIN = 1
+    SAFE_EDGE_MARGIN = 8
 
     def __init__(self):
         pyautogui.FAILSAFE = True
@@ -20,8 +21,10 @@ class MouseController:
         width, height = pyautogui.size()
         if width <= self.SAFE_EDGE_MARGIN * 2 or height <= self.SAFE_EDGE_MARGIN * 2:
             raise RuntimeError("Screen dimensions are too small for safe cursor movement")
-        safe_x = min(max(int(x), self.SAFE_EDGE_MARGIN), width - self.SAFE_EDGE_MARGIN - 1)
-        safe_y = min(max(int(y), self.SAFE_EDGE_MARGIN), height - self.SAFE_EDGE_MARGIN - 1)
+        if not math.isfinite(float(x)) or not math.isfinite(float(y)):
+            raise ValueError("Cursor coordinates must be finite")
+        safe_x = min(max(int(round(float(x))), self.SAFE_EDGE_MARGIN), width - self.SAFE_EDGE_MARGIN - 1)
+        safe_y = min(max(int(round(float(y))), self.SAFE_EDGE_MARGIN), height - self.SAFE_EDGE_MARGIN - 1)
         pyautogui.moveTo(safe_x, safe_y)
 
     def click(self) -> None:
