@@ -5,7 +5,7 @@ steps:
       - -f
       - Dockerfile.prod
       - --build-arg
-      - VITE_API_BASE_URL=https://intentra-service-413439870379.me-west1.run.app
+      - VITE_API_BASE_URL=https://intentra-app.com
       - -t
       - me-west1-docker.pkg.dev/intentra-515018/cloud-run-source-deploy/intentra-web:latest
       - .

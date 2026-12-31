@@ -18,7 +18,7 @@ def _load_bundled_environment() -> None:
 _load_bundled_environment()
 load_dotenv(Path(__file__).resolve().parents[3] / ".env", override=False)
 
-INTENTRA_WEB_APP_URL = "https://intentra-web-413439870379.me-west1.run.app/"
+INTENTRA_WEB_APP_URL = "https://intentra-app.com/"
 
 
 @dataclass

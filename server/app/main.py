@@ -32,7 +32,11 @@ runtime_settings = get_settings()
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[origin.strip() for origin in runtime_settings.allowed_origins if origin.strip()],
+    allow_origins=[
+        *(origin.strip() for origin in runtime_settings.allowed_origins if origin.strip()),
+        "https://intentra-app.com",
+        "https://www.intentra-app.com",
+    ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

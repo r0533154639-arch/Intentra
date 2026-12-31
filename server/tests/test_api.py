@@ -1,9 +1,43 @@
 from secrets import token_hex
 
+from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 
 from app.main import app
 from app.database.mongo import get_collection
+
+
+def test_application_routes_match_load_balancer_path_rules():
+    routes = [
+        route
+        for route in app.routes
+        if isinstance(route, APIRoute) and route.include_in_schema
+    ]
+
+    assert routes
+    assert all(route.path == "/health" or route.path.startswith("/api/") for route in routes)
+    assert "/api/updates/check" in {route.path for route in routes}
+    assert "/api/updates/latest" in {route.path for route in routes}
+    assert "/api/devices/pairing-codes" in {route.path for route in routes}
+    assert "/api/devices/pairing-codes/{device_id}" in {route.path for route in routes}
+
+
+def test_cors_allows_both_custom_domain_origins():
+    client = TestClient(app)
+    try:
+        for origin in ("https://intentra-app.com", "https://www.intentra-app.com"):
+            response = client.options(
+                "/api/auth/login",
+                headers={
+                    "Origin": origin,
+                    "Access-Control-Request-Method": "POST",
+                },
+            )
+
+            assert response.status_code == 200
+            assert response.headers["access-control-allow-origin"] == origin
+    finally:
+        client.close()
 
 
 def register_and_login(client: TestClient) -> tuple[str, str]:

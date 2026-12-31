@@ -52,3 +52,6 @@ server/certs/
 /release-keys/
 **/intentra-*-private.pem
 **/intentra-*-private.key
+
+# Local domain registration contact details; never commit.
+/METADATAAGENT/domain-registration-contacts.local.json
