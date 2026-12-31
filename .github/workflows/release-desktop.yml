@@ -21,6 +21,26 @@ jobs:
           cache: pip
       - name: Install Inno Setup
         run: choco install innosetup --no-progress --yes
+      - name: Validate release version
+        shell: pwsh
+        run: |
+          $tagVersion = "${{ github.ref_name }}".TrimStart("v")
+          $source = Get-Content desktop/src/services/version.py -Raw
+          if ($source -notmatch 'APP_VERSION\s*=\s*"(?<version>\d+\.\d+\.\d+)"') {
+            throw "desktop/src/services/version.py has no valid APP_VERSION"
+          }
+          if ($Matches["version"] -ne $tagVersion) {
+            throw "Release tag ${{ github.ref_name }} does not match APP_VERSION $($Matches["version"])"
+          }
+          $requiredModels = @(
+            "desktop/models/face_landmarker.task",
+            "desktop/models/hand_landmarker.task"
+          )
+          foreach ($model in $requiredModels) {
+            if (-not (Test-Path $model -PathType Leaf)) {
+              throw "Required MediaPipe model is missing: $model"
+            }
+          }
       - name: Build Windows installer
         env:
           INTENTRA_API_BASE_URL: https://intentra-service-413439870379.me-west1.run.app

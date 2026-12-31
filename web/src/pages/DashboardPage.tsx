@@ -50,9 +50,36 @@ export default function DashboardPage() {
       <section className="page-section">
         <div className="page-heading">
           <span className="eyebrow">Your workspace</span>
-          <h1>Dashboard</h1>
-          <p>Log in to view your account and associated computers.</p>
+          <h1>Control your computer with gaze and gestures</h1>
+          <p>
+            Intentra uses the camera on a Windows computer to estimate your gaze and recognize
+            hand gestures. It can move the cursor, click, right-click, double-click, and scroll.
+          </p>
         </div>
+        <div className="dashboard-explanation">
+          <article>
+            <strong>1. Install the Desktop app</strong>
+            <span>The Desktop application performs camera tracking and sends cursor actions to Windows.</span>
+            <a className="button button-primary" href={windowsDownloadUrl} download="Intentra-Setup.exe">
+              Download for Windows
+            </a>
+          </article>
+          <article>
+            <strong>2. Connect this computer</strong>
+            <span>Start the Desktop app, then enter the pairing code it shows on the Devices page.</span>
+          </article>
+          <article>
+            <strong>3. Calibrate and consent</strong>
+            <span>Approve camera use, calibrate gaze, and enable mouse control after setup.</span>
+          </article>
+          <article>
+            <strong>4. Manage settings on the Web</strong>
+            <span>The website stores account settings and device connections; the Desktop app synchronizes them.</span>
+          </article>
+        </div>
+        <p className="notice notice-info">
+          Log in or create an account to manage settings and pair a Desktop installation.
+        </p>
       </section>
     );
   }

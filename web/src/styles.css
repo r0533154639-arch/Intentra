@@ -545,6 +545,39 @@ p {
   font-size: 2rem;
 }
 
+.dashboard-explanation {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin: 1.25rem 0;
+}
+
+.dashboard-explanation article {
+  display: grid;
+  align-content: start;
+  gap: 0.6rem;
+  padding: 1.1rem;
+  border: 1px solid #dde4ef;
+  border-radius: 12px;
+  background: #fff;
+  color: #46536a;
+}
+
+.dashboard-explanation strong {
+  color: var(--color-ink);
+}
+
+.dashboard-explanation .button {
+  justify-self: start;
+  margin-top: 0.25rem;
+}
+
+@media (max-width: 720px) {
+  .dashboard-explanation {
+    grid-template-columns: 1fr;
+  }
+}
+
 .form-stack {
   display: grid;
   gap: 1.1rem;

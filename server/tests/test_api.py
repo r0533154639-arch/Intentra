@@ -60,8 +60,8 @@ def test_settings_are_saved_per_account():
         assert saved.json()["version"] == 1
         loaded = client.get("/api/settings", headers=headers)
         assert loaded.json()["gaze"]["smoothing"] == 0.4
-        assert loaded.json()["gestures"]["jitter_threshold"] == 0.0
-        assert loaded.json()["scroll"]["max_scroll_speed"] == 0.0
+        assert loaded.json()["gestures"]["jitter_threshold"] == 0.001
+        assert loaded.json()["scroll"]["max_scroll_speed"] == 10.0
 
         get_collection("settings").update_one(
             {"user_id": user_id},
@@ -69,8 +69,8 @@ def test_settings_are_saved_per_account():
         )
         migrated = client.get("/api/settings", headers=headers).json()
         assert migrated["gestures"]["pinch_threshold"] == 0.1
-        assert migrated["gestures"]["jitter_threshold"] == 0.0
-        assert migrated["scroll"]["max_scroll_speed"] == 0.0
+        assert migrated["gestures"]["jitter_threshold"] == 0.001
+        assert migrated["scroll"]["max_scroll_speed"] == 10.0
 
         _, other_token = register_and_login(client)
         other_settings = client.get(

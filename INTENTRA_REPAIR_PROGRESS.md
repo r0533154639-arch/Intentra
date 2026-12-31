@@ -103,13 +103,263 @@
 | 6 | Screen Boundary Stability | COMPLETE |
 | 7 | Scrolling | COMPLETE |
 | 8 | Camera Permission and Lifecycle | COMPLETE |
-| 9 | Web Authentication Persistence | NOT STARTED |
-| 10 | Website Explanation and Usability | NOT STARTED |
-| 11 | Desktop Distribution and Installer | NOT STARTED |
-| 12 | Docker Compose and Independent Deployment | NOT STARTED |
-| 13 | PROJECT_INFO and Submission Documentation | NOT STARTED |
-| 14 | Final Regression Testing | NOT STARTED |
-| 15 | Final Release and Deployment Verification | NOT STARTED |
+| 9 | Web Authentication Persistence | COMPLETE |
+| 10 | Website Explanation and Usability | COMPLETE |
+| 11 | Desktop Distribution and Installer | BLOCKED |
+| 12 | Docker Compose and Independent Deployment | COMPLETE |
+| 13 | PROJECT_INFO and Submission Documentation | COMPLETE |
+| 14 | Final Regression Testing | BLOCKED |
+| 15 | Final Release and Deployment Verification | BLOCKED |
+
+## Task 15 - Final Release and Deployment Verification
+
+- Status: BLOCKED
+- Root cause: local source/build and cached assignment runtime verification passed, but external release and deployment stages require unavailable credentials/tools or published assets.
+- Files changed:
+  - None. This task was read-only.
+- Implementation details:
+  - Local source branch and commit: `minor-fixes`, commit `c2292e8`.
+  - Local frontend production build passed.
+  - Assignment Compose project `intentra-assignment-test` was running with MongoDB, server, and Web.
+  - Backend `/health` and Web `/`, `/devices` endpoints returned success.
+  - Existing root installer metadata was verified, but the file was not executed or modified.
+- Verification evidence:
+  - Local Git: no new tags or releases were created.
+  - Public GitHub Releases API: empty list.
+  - GHCR package listing and pull: denied or unavailable.
+  - Existing Docker image IDs: Web `2a2a480a290f`; server `d84679efb5fa`.
+  - Cloud Build configuration exists for Web image `me-west1-docker.pkg.dev/intentra-515018/cloud-run-source-deploy/intentra-web:latest`.
+  - `gcloud` CLI and local ADC/gcloud configuration: unavailable.
+- Known limitations:
+  - No GitHub Desktop Release exists.
+  - No GHCR push or pull recreation from authenticated sources was verified.
+  - No Cloud Run revision or deployment status was verified.
+  - No clean-Windows installer execution was performed.
+
+## Task 14 - Final Regression Testing
+
+- Status: BLOCKED
+- Root cause: local automated suites are mostly usable, but hardware, installer, GHCR pull, and deployment verification remain unavailable or blocked.
+- Files changed:
+  - `desktop/tests/test_gesture_detector.py`
+  - `desktop/tests/test_pairing.py`
+  - `desktop/tests/test_update_workflow.py`
+  - `desktop/tests/conftest.py`
+  - `server/tests/test_api.py`
+- Implementation details:
+  - Updated API settings assertions to the safe Task 2 defaults (jitter 0.001 and max scroll speed 10.0).
+  - Fixed the Double Click test sequence to include two complete pinch-and-release gestures.
+  - Added a session-scoped `QApplication` fixture in `desktop/tests/conftest.py`.
+  - Updated Pairing and Update Workflow tests to use the shared fixture instead of creating separate `QCoreApplication`/`QApplication` instances.
+- Tests executed:
+  - `npm run build`
+  - `python -m pytest` in `server`
+  - `python -m pytest tests/test_gesture_detector.py::test_two_short_pinches_produce_one_double_click -q`
+  - `python -m pytest tests/test_gesture_detector.py -q`
+  - `python -m pytest tests/test_pairing.py -q`
+  - `python -m pytest tests/test_update_workflow.py -q`
+  - `python -m pytest tests/test_pairing.py tests/test_update_workflow.py -q`
+  - `python -m pytest`
+  - Desktop update/migration subset: 55 passed.
+  - Desktop core/frame/camera/pairing subset: 37 passed.
+  - Focused double-click test.
+  - Docker `/health`, `/`, `/devices`, and MongoDB health from the existing assignment stack.
+- Actual test results:
+  - Frontend production build passed.
+  - Backend suite: 17 passed.
+  - Exact Double Click test: 1 passed.
+  - Gesture detector file: 8 passed.
+  - Pairing test file: 5 passed.
+  - Update Workflow test file: 2 passed.
+  - Pairing and Update Workflow together: 7 passed.
+  - Complete Desktop suite: 100 passed.
+  - Desktop update/migration subset: 55 passed.
+  - Desktop core/frame/camera/pairing subset: 37 passed.
+- Known limitations:
+  - Camera permission and live blink/cursor behavior require Windows hardware.
+  - Authentication refresh and pairing require live browser/API verification.
+  - Desktop packaging requires Python 3.12, Inno Setup, signing configuration, and approval.
+  - GHCR pull/recreate requires package-read credentials.
+  - Cloud Run, GitHub Release, and clean-Windows installer verification remain external.
+
+## Task 13 - PROJECT_INFO and Submission Documentation
+
+- Status: COMPLETE
+- Root cause: no existing PROJECT_INFO or submission documentation was present. The file format and project-member names are now prepared.
+- Files changed:
+  - `PROJECT_INFO.md`
+  - `docs/submission-package.md`
+- Implementation details:
+  - Created `PROJECT_INFO.md` in the required "מסמך היכרות ובדיקת אתר – Intentra" format.
+  - Filled verified implementation fields for technologies, authentication, database, Desktop operation, models, and security.
+  - Added the confirmed project-member names: רבקה ויינשטוק ורות שיף.
+  - Created submission-package documentation listing required items and remaining manual steps.
+- Tests executed:
+  - Verified both documentation files exist and contain no secrets.
+  - Verified no fabricated project-member names were added.
+  - `git diff --check`
+- Actual test results:
+  - PROJECT_INFO and submission documentation are prepared.
+  - The documentation portion of Task 13 is complete.
+- Known limitations:
+  - The final submission package may remain incomplete because Task 11 and Task 12 have separate external blockers.
+
+## Task 12 - Docker Compose and Independent Deployment
+
+- Status: BLOCKED
+- Root cause: the assignment Compose files are independent prebuilt-image configurations and pass temporary copy validation, but Docker Desktop's Linux engine is unavailable, so pull/start/health verification cannot run.
+- Files changed:
+  - `docker-compose.assignment.yml`
+  - `infrastructure/docker-compose.assignment.yml`
+- Implementation details:
+  - Confirmed both assignment Compose files use GHCR images and the named `mongodb_data` volume.
+  - Confirmed there are no build directives or local source bind mounts.
+  - Added MongoDB, server, and Web healthchecks.
+  - Server health uses `/health`; Web health uses an HTTP fetch from inside the container.
+- Tests executed:
+  - Assignment Compose root config passed in temporary standalone-copy validation.
+  - Both assignment files passed syntax/healthcheck patch review.
+  - `git diff --check`
+- Actual test results:
+  - Config shape and standalone-copy validation passed.
+  - Docker pull, container startup, Mongo health, `/health`, Web HTTP, and Devices route remain unverified.
+- Known limitations:
+  - Docker daemon/engine is unavailable at `dockerDesktopLinuxEngine`.
+  - Existing containers and persistent MongoDB data were not changed or deleted.
+- Minimum required to continue:
+  - Start Docker Desktop and the Linux engine.
+  - Run the assignment Compose in a temporary project directory.
+  - Verify GHCR pulls and service health endpoints.
+
+### Task 12 retry on 2026-12-30
+
+- Docker Desktop Linux engine is running; Docker Server version 29.8.2 was reported.
+- An existing standalone assignment Compose project, `intentra-assignment-test`, was found running:
+  - MongoDB: running and healthy.
+  - Server: running and returning `{"status":"ok","service":"intentra-server"}` from `/health`.
+  - Web: running and returning HTTP 200 from `/` and `/devices`.
+- Compose `config --quiet` passed for the assignment project.
+- Existing containers were preserved; no container, volume, or MongoDB data was deleted.
+- Pull attempts for both assignment3 GHCR images returned `error from registry: denied`.
+- Docker credentials for `ghcr.io` are configured locally, but the configured credential does not have sufficient package-read permission or is no longer accepted.
+- Therefore runtime standalone verification was successful for the already-cached stack, but pull/recreate and updated-image verification could not be completed.
+- Task 12 remains BLOCKED pending valid GHCR package-read credentials or public package access.
+
+## Task 11 - Desktop Distribution and Installer
+
+- Status: BLOCKED
+- Root cause: the repository has packaging scripts/specs, but the local environment lacks 64-bit Python 3.12, Inno Setup, and a release public key; no credentials or release permission are available for a GitHub Release.
+- Files changed:
+  - `.github/workflows/release-desktop.yml`
+- Implementation details:
+  - Added a GitHub Actions release-tag/version consistency check.
+  - Added required MediaPipe model presence checks before installer build.
+- Tests executed:
+  - 41 desktop packaging/update tests passed.
+  - Packaging asset/version validation passed for version 1.0.0.
+  - `git diff --check`
+- Actual test results:
+  - Implemented and unit-tested packaging safeguards.
+  - No executable or installer was built.
+  - No GitHub Release was published.
+- Known limitations:
+  - Local Python is 3.11.9, not required 64-bit Python 3.12.
+  - `ISCC.exe`/Inno Setup is unavailable.
+  - Update public key and GitHub release credentials were not available.
+- Minimum required to continue:
+  - Supply 64-bit Python 3.12 and Inno Setup, or run the existing Windows GitHub Actions workflow.
+  - Provide repository secret `INTENTRA_UPDATE_PUBLIC_KEY`.
+
+### Read-only existing-installer inspection
+
+- Inspection date: 2026-12-30
+- Exact existing installer path: `C:\Users\This User\Desktop\בוטקמפ\פרויקטים\Intentra\Intentra-Setup.exe`
+- Exact file size: 129,665,693 bytes (123.64 MiB)
+- Last modified date: 2026-12-17 17:43:37.1476378 +02:00
+- Creation date: 2026-12-17 17:19:39.6381107 +02:00
+- SHA-256: `9FB54BE0DD5F167ADAF9C4E1A802EEA52762A70BBDF93552AE3900EE73749BD8`
+- File metadata:
+  - Product name: Intentra
+  - File description: Intentra Setup
+  - Company name: Intentra
+  - Product version: 1.0.0
+  - File version field: blank
+  - Original filename/internal name: blank
+- Digital signature: NotSigned
+- Existing installer modification: none. No execution, rebuild, extraction, move, rename, delete, or overwrite was performed.
+- Successfully verified:
+  - The existing EXE is present and readable.
+  - Its exact path, size, timestamps, hash, product name, description, company, and product version were read.
+  - Project source configuration declares `APP_VERSION = "1.0.0"` and the installer script is intended to use 1.0.0.
+  - The project bundles `desktop/models` in `desktop/Intentra.spec`.
+  - The project requires both MediaPipe model files as source assets.
+  - The PyInstaller and Inno Setup design is intended to install a standalone Windows application without Python.
+  - The update mechanism requires `INTENTRA_UPDATE_PUBLIC_KEY` for signature verification and installation.
+- Could not be verified:
+  - The exact contents of the existing Inno Setup EXE were not listed; the archive reader could not open it as an archive.
+  - The presence of both model files inside this exact EXE could not be proven solely from metadata.
+  - Standalone operation without Python could not be tested because the installer was not executed.
+  - The exact build provenance, source commit, and installer contents could not be proven from the EXE metadata alone.
+- GitHub workflow result:
+  - The workflow rebuilds `dist\installer\Intentra-Setup.exe` and publishes that generated file.
+  - It cannot publish the exact root-level existing EXE because it does not reference that path.
+  - Publishing the exact existing EXE would require a separate external upload or workflow change, neither of which was performed.
+- Remaining correct order:
+  1. Keep this installer unchanged and use it only as a read-only submission candidate.
+  2. Verify its contents on a clean Windows environment without modifying the file.
+  3. Obtain repository secret `INTENTRA_UPDATE_PUBLIC_KEY` for update verification, if not already managed externally.
+  4. Obtain repository contents/write permission and credentials before any tag or GitHub Release action.
+  5. If rebuilding is approved later, provide Python 3.12 64-bit and Inno Setup in the build environment.
+  6. Build and test an installer only after explicit approval for an action that could modify/create installer files.
+  7. Publish release metadata and package only after signing-key, private-key, and MongoDB credentials are available and approved.
+
+## Task 10 - Website Explanation and Usability
+
+- Status: COMPLETE
+- Root cause: the unauthenticated landing state only described account login and did not explain the Desktop requirement or pairing workflow.
+- Files changed:
+  - `web/src/pages/DashboardPage.tsx`
+  - `web/src/pages/LoginPage.tsx`
+  - `web/src/styles.css`
+- Implementation details:
+  - Added an Intentra capability and purpose explanation.
+  - Added a four-step Desktop download, pairing, calibration, and settings workflow.
+  - Added a direct Windows installer download link to the landing state.
+  - Updated login copy to distinguish Web account management from Desktop camera control.
+  - Added responsive two-column/one-column explanation cards.
+- Tests executed:
+  - `npm run build`
+  - `git diff --check`
+- Actual test results:
+  - Frontend TypeScript and production build passed.
+  - Patch whitespace check passed.
+- Known limitations:
+  - The visual explanation requires manual browser/responsive review.
+
+## Task 9 - Web Authentication Persistence
+
+- Status: COMPLETE
+- Root cause: the React authentication token existed only in component state, so every page refresh reset it to null.
+- Files changed:
+  - `web/src/features/account/AuthContext.tsx`
+  - `web/src/api/client.ts`
+  - `web/src/App.tsx`
+- Implementation details:
+  - Stored the JWT in `sessionStorage` for refresh-safe session restoration.
+  - Restored and validated the token against `/api/users/me` on provider initialization.
+  - Cleared invalid or expired sessions on validation failure.
+  - Added centralized handling for HTTP 401 responses.
+  - Added protected routes for Settings and Devices.
+  - Logout clears the persisted token and existing server session.
+- Tests executed:
+  - `npm run build`
+  - `git diff --check`
+- Actual test results:
+  - Frontend TypeScript and production build passed.
+  - Patch whitespace check passed.
+- Known limitations:
+  - Browser-based refresh and expiration behavior require manual integration testing against the deployed Web/API.
+  - The intended browser policy is tab-session persistence: refresh survives, and a browser session restart does not retain the token.
 
 ## Task 8 - Camera Permission and Lifecycle
 

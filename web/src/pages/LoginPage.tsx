@@ -27,7 +27,10 @@ export default function LoginPage() {
         <div className="page-heading">
           <span className="eyebrow">Welcome back</span>
           <h1>Login</h1>
-          <p>Sign in to manage your Intentra settings and devices.</p>
+          <p>
+            Sign in to manage your Intentra settings and devices. The website is for account,
+            settings, downloads, and pairing; the Windows Desktop app performs gaze and gesture control.
+          </p>
         </div>
         <form className="form-stack" onSubmit={onSubmit}>
           <label className="form-field">

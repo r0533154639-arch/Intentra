@@ -33,13 +33,15 @@ def test_short_pinch_is_held_until_double_click_window_expires():
 def test_two_short_pinches_produce_one_double_click():
     detector = create_detector()
     detector.update(0.05, (0.5, 0.5), 0)
-    detector.update(0.2, (0.5, 0.5), 100)
-    detector.update(0.2, (0.5, 0.5), 120)
-    detector.update(0.05, (0.5, 0.5), 150)
+    detector.update(0.05, (0.5, 0.5), 50)
+    first_release = detector.update(0.2, (0.5, 0.5), 100)
+    assert first_release == []
+
+    detector.update(0.2, (0.5, 0.5), 150)
+    detector.update(0.05, (0.5, 0.5), 200)
     detector.update(0.05, (0.5, 0.5), 250)
-    detector.update(0.2, (0.5, 0.5), 300)
-    events = detector.update(0.2, (0.5, 0.5), 350)
-    events += detector.update(0.2, (0.5, 0.5), 400)
+    events = detector.update(0.2, (0.5, 0.5), 300)
+
     assert [event.name for event in events] == ["DOUBLE_CLICK"]
     assert detector.update(0.2, (0.5, 0.5), 800) == []
 

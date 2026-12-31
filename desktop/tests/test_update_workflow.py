@@ -1,12 +1,9 @@
 import threading
 
 import httpx
-from PySide6.QtCore import QCoreApplication, QEventLoop, QObject, QTimer, Slot
+from PySide6.QtCore import QEventLoop, QObject, QTimer, Slot
 
 from ui.main_window import UpdateWorker
-
-
-_APPLICATION = QCoreApplication.instance() or QCoreApplication([])
 
 
 class WorkerResult(QObject):
@@ -40,7 +37,7 @@ def _run_worker(worker: UpdateWorker, result_signal: str):
     return result.value
 
 
-def test_update_operation_runs_off_the_ui_thread():
+def test_update_operation_runs_off_the_ui_thread(qt_app):
     ui_thread_id = threading.get_ident()
     worker = UpdateWorker(threading.get_ident)
 
@@ -49,7 +46,7 @@ def test_update_operation_runs_off_the_ui_thread():
     assert operation_thread_id != ui_thread_id
 
 
-def test_update_worker_surfaces_network_errors():
+def test_update_worker_surfaces_network_errors(qt_app):
     def fail():
         raise httpx.ConnectError("update endpoint unavailable")
 

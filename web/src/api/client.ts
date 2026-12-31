@@ -17,6 +17,9 @@ export async function apiRequest<T>(path: string, options: RequestInit = {}): Pr
 
   if (!response.ok) {
     const body = await response.text();
+    if (response.status === 401) {
+      window.dispatchEvent(new CustomEvent('intentra:unauthorized'));
+    }
     let message = response.status >= 500
       ? 'The server could not complete the request. Please try again.'
       : 'Request could not be completed.';

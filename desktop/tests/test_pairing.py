@@ -196,11 +196,6 @@ def test_parallel_pairing_requests_issue_only_one_code(protected_state):
     assert {result["pairing_code"] for result in results} == {"PAIR00000001"}
 
 
-@pytest.fixture(scope="module")
-def qt_app():
-    return QApplication.instance() or QApplication([])
-
-
 def test_pairing_panel_copies_current_code_and_opens_public_devices_link(
     qt_app, monkeypatch
 ):

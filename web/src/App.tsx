@@ -1,4 +1,4 @@
-import { Link, NavLink, Route, Routes } from 'react-router-dom';
+import { Link, Navigate, NavLink, Route, Routes } from 'react-router-dom';
 import { useState } from 'react';
 import DashboardPage from './pages/DashboardPage';
 import DevicesPage from './pages/DevicesPage';
@@ -16,6 +16,13 @@ export default function App() {
   );
 }
 
+function ProtectedRoute({ token, children }: { token: string | null; children: JSX.Element }) {
+  if (!token) {
+    return <Navigate to="/login" replace />;
+  }
+  return children;
+}
+
 function ApplicationRoutes() {
   const { token, signOut } = useAuth();
   const [logoutError, setLogoutError] = useState('');
@@ -27,6 +34,7 @@ function ApplicationRoutes() {
     } catch (error) {
       setLogoutError(error instanceof Error ? error.message : 'Log out failed');
     }
+
   }
 
   return (
@@ -66,8 +74,8 @@ function ApplicationRoutes() {
             <Route path="/gestures" element={<GesturesPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
-            <Route path="/settings" element={<SettingsPage />} />
-            <Route path="/devices" element={<DevicesPage />} />
+            <Route path="/settings" element={<ProtectedRoute token={token}><SettingsPage /></ProtectedRoute>} />
+            <Route path="/devices" element={<ProtectedRoute token={token}><DevicesPage /></ProtectedRoute>} />
           </Routes>
         </div>
       </main>
